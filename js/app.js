@@ -21,7 +21,7 @@ import { pantallaTrabajoElectrico } from './pantallas/electricista.js';
 
 import { pantallaIngreso } from './pantallas/ingreso.js';
 import { pantallaInicio } from './pantallas/inicio.js';
-import { pantallaReportar } from './pantallas/reportar.js';
+import { pantallaReportar, pantallaElegirPedido } from './pantallas/reportar.js';
 import { pantallaRegistro } from './pantallas/registro.js';
 import { pantallaMaquinas, pantallaMaquina } from './pantallas/maquinas.js';
 import { pantallaPlanta } from './pantallas/planta.js';
@@ -39,10 +39,13 @@ import {
   pantallaServices, pantallaProveedores, pantallaAvisos
 } from './pantallas/admin.js';
 
-const TODOS = ['admin', 'encargado', 'mecanico'];
+// supervisor = encargado principal (05/12/2026): entra a lo mismo que el admin (menos Pagos), solo para mirar
+const TODOS = ['admin', 'encargado', 'mecanico', 'supervisor'];
 const CON_ELEC = [...TODOS, 'electricista']; // el electricista (26/11/2026) entra solo a estas
 const ADMIN = ['admin'];
+const VER = ['admin', 'supervisor'];
 const ADMIN_MEC = ['admin', 'mecanico'];
+const VER_MEC = ['admin', 'mecanico', 'supervisor'];
 const PIDEN = TODOS; // el mecánico también deja trabajos pendientes (05/12/2026)
 
 /**
@@ -62,13 +65,14 @@ const RUTAS = [
   { patron: /^maquina\/([\w-]+)$/, titulo: 'Máquina', fn: pantallaMaquina, roles: CON_ELEC, menu: 'planta', volver: 'atras' },
   { patron: /^historial\/([\w-]+)$/, titulo: 'Historial', fn: pantallaHistorial, roles: CON_ELEC, menu: 'planta', volver: 'atras' },
   { patron: /^falla\/([\w-]+)$/, titulo: 'Cargar falla', fn: pantallaFalla, roles: CON_ELEC, menu: 'inicio', volver: 'atras', form: true },
-  { patron: /^pedido\/([\w-]+)$/, titulo: 'Pedir repuestos', fn: pantallaPedido, roles: ADMIN_MEC, menu: 'inicio', volver: 'atras', form: true },
-  { patron: /^pedir-materiales$/, titulo: 'Pedir materiales', fn: pantallaPedirMateriales, roles: ['admin', 'mecanico', 'electricista'], menu: 'inicio', volver: 'atras', form: true },
+  { patron: /^pedir-repuestos$/, titulo: 'Pedir repuestos', fn: pantallaElegirPedido, roles: ['supervisor'], menu: 'inicio', volver: 'atras' },
+  { patron: /^pedido\/([\w-]+)$/, titulo: 'Pedir repuestos', fn: pantallaPedido, roles: VER_MEC, menu: 'inicio', volver: 'atras', form: true },
+  { patron: /^pedir-materiales$/, titulo: 'Pedir materiales', fn: pantallaPedirMateriales, roles: ['admin', 'mecanico', 'electricista', 'supervisor'], menu: 'inicio', volver: 'atras', form: true },
   { patron: /^cierre\/([\w-]+)$/, titulo: 'Cerrar reparación', fn: pantallaCierre, roles: ADMIN_MEC, menu: 'inicio', volver: 'atras', form: true },
-  { patron: /^cierre-externa\/([\w-]+)$/, titulo: 'Visita del service', fn: pantallaCierreExterna, roles: ADMIN, menu: 'inicio', volver: 'atras', form: true },
+  { patron: /^cierre-externa\/([\w-]+)$/, titulo: 'Visita del service', fn: pantallaCierreExterna, roles: VER, menu: 'inicio', volver: 'atras', form: true },
 
   { patron: /^registro$/, titulo: 'Registro', fn: pantallaRegistro, roles: CON_ELEC, menu: 'registro' },
-  { patron: /^preventivo\/([\w-]+)$/, titulo: 'Preventivo', fn: pantallaPreventivo, roles: ADMIN_MEC, menu: 'registro', volver: 'atras' },
+  { patron: /^preventivo\/([\w-]+)$/, titulo: 'Preventivo', fn: pantallaPreventivo, roles: VER_MEC, menu: 'registro', volver: 'atras' },
   { patron: /^terminar-preventivo\/([\w-]+)$/, titulo: 'Terminar preventivo', fn: pantallaTerminarPreventivo, roles: ADMIN_MEC, menu: 'inicio', volver: 'atras', form: true },
   { patron: /^registro\/(fallas|trabajos|preventivos|stock|services)$/, titulo: 'Registro', fn: pantallaRegistro, roles: TODOS, menu: 'registro' },
   { patron: /^trabajo\/([\w-]+)$/, titulo: 'Trabajo', fn: pantallaTrabajo, roles: TODOS, menu: 'registro', volver: 'atras' },
@@ -78,23 +82,23 @@ const RUTAS = [
   { patron: /^terminar-trabajo\/([\w-]+)$/, titulo: 'Terminar trabajo', fn: pantallaTerminarTrabajo, roles: ADMIN_MEC, menu: 'inicio', volver: 'atras', form: true },
 
   { patron: /^cobros$/, titulo: 'Pedir pago', fn: pantallaCobros, roles: ['mecanico'], menu: 'cobros' },
-  { patron: /^tablero$/, titulo: 'Indicadores', fn: pantallaIndicadores, roles: ADMIN, menu: 'tablero' },
+  { patron: /^tablero$/, titulo: 'Indicadores', fn: pantallaIndicadores, roles: VER, menu: 'tablero' },
   { patron: /^cuenta$/, titulo: 'Mi cuenta', fn: pantallaCuenta, roles: CON_ELEC, menu: 'cuenta', volverAdmin: 'mas' },
   { patron: /^trabajo-electrico$/, titulo: 'Cargar un trabajo', fn: pantallaTrabajoElectrico, roles: ['electricista'], menu: 'inicio', volver: 'atras' },
   { patron: /^trabajo-electrico\/([\w-]+)$/, titulo: 'Cargar un trabajo', fn: pantallaTrabajoElectrico, roles: ['electricista'], menu: 'inicio', volver: 'atras', form: true },
   { patron: /^pendientes$/, titulo: 'Cargas guardadas', fn: pantallaPendientes, roles: CON_ELEC, menu: 'inicio', volver: 'atras' },
 
-  { patron: /^mas$/, titulo: 'Más', fn: pantallaAdmin, roles: ADMIN, menu: 'mas' },
+  { patron: /^mas$/, titulo: 'Más', fn: pantallaAdmin, roles: VER, menu: 'mas' },
   { patron: /^admin\/pagos$/, titulo: 'Pagos', fn: pantallaPagos, roles: ADMIN, menu: 'mas', volver: 'atras' },
-  { patron: /^admin\/usuarios$/, titulo: 'Usuarios', fn: pantallaUsuarios, roles: ADMIN, menu: 'mas', volver: 'mas' },
-  { patron: /^admin\/maquinas$/, titulo: 'Máquinas (alta y baja)', fn: pantallaAdminMaquinas, roles: ADMIN, menu: 'mas', volver: 'mas' },
-  { patron: /^admin\/preventivo$/, titulo: 'Plan preventivo', fn: pantallaPlanPreventivo, roles: ADMIN, menu: 'mas', volver: 'atras' },
-  { patron: /^admin\/repuestos$/, titulo: 'Repuestos y stock', fn: pantallaRepuestos, roles: ADMIN, menu: 'mas', volver: 'mas' },
-  { patron: /^admin\/repuestos\/(pedidos|stock|usados|catalogo|sugeridos)$/, titulo: 'Repuestos y stock', fn: pantallaRepuestos, roles: ADMIN, menu: 'mas', volver: 'mas' },
-  { patron: /^admin\/listas$/, titulo: 'Listas', fn: pantallaListas, roles: ADMIN, menu: 'mas', volver: 'mas' },
-  { patron: /^admin\/services$/, titulo: 'Services técnicos', fn: pantallaServices, roles: ADMIN, menu: 'mas', volver: 'mas' },
-  { patron: /^admin\/proveedores$/, titulo: 'Proveedores', fn: pantallaProveedores, roles: ADMIN, menu: 'mas', volver: 'mas' },
-  { patron: /^admin\/avisos$/, titulo: 'Avisos automáticos', fn: pantallaAvisos, roles: ADMIN, menu: 'mas', volver: 'mas' }
+  { patron: /^admin\/usuarios$/, titulo: 'Usuarios', fn: pantallaUsuarios, roles: VER, menu: 'mas', volver: 'mas' },
+  { patron: /^admin\/maquinas$/, titulo: 'Máquinas (alta y baja)', fn: pantallaAdminMaquinas, roles: VER, menu: 'mas', volver: 'mas' },
+  { patron: /^admin\/preventivo$/, titulo: 'Plan preventivo', fn: pantallaPlanPreventivo, roles: VER, menu: 'mas', volver: 'atras' },
+  { patron: /^admin\/repuestos$/, titulo: 'Repuestos y stock', fn: pantallaRepuestos, roles: VER, menu: 'mas', volver: 'mas' },
+  { patron: /^admin\/repuestos\/(pedidos|stock|usados|catalogo|sugeridos)$/, titulo: 'Repuestos y stock', fn: pantallaRepuestos, roles: VER, menu: 'mas', volver: 'mas' },
+  { patron: /^admin\/listas$/, titulo: 'Listas', fn: pantallaListas, roles: VER, menu: 'mas', volver: 'mas' },
+  { patron: /^admin\/services$/, titulo: 'Services técnicos', fn: pantallaServices, roles: VER, menu: 'mas', volver: 'mas' },
+  { patron: /^admin\/proveedores$/, titulo: 'Proveedores', fn: pantallaProveedores, roles: VER, menu: 'mas', volver: 'mas' },
+  { patron: /^admin\/avisos$/, titulo: 'Avisos automáticos', fn: pantallaAvisos, roles: VER, menu: 'mas', volver: 'mas' }
 ];
 
 /** Direcciones viejas → nuevas (por si quedó algún enlace guardado). */
@@ -116,7 +120,7 @@ function itemsMenu() {
     { clave: 'registro', icono: '📋', texto: es('electricista') ? 'Mis trabajos' : 'Registro' }
   ];
   if (es('mecanico')) items.push({ clave: 'cobros', icono: '💵', texto: 'Pedir pago' });
-  if (es('admin')) {
+  if (es('admin', 'supervisor')) {
     items.push({ clave: 'tablero', icono: '📊', texto: 'Indicadores' });
     items.push({ clave: 'mas', icono: '⚙️', texto: 'Más' });
   } else {
@@ -215,9 +219,9 @@ async function mostrar(silencioso = false) {
   // Barra superior y menú
   barra.classList.remove('oculto');
   ponerTitulo(def.titulo);
-  rutaVolver = def.volver || (es('admin') && def.volverAdmin) || null;
+  rutaVolver = def.volver || (es('admin', 'supervisor') && def.volverAdmin) || null;
   btnVolver.classList.toggle('oculto', !rutaVolver);
-  dibujarMenu(es('admin') && def.menu === 'cuenta' ? 'mas' : def.menu);
+  dibujarMenu(es('admin', 'supervisor') && def.menu === 'cuenta' ? 'mas' : def.menu);
   app.classList.remove('sin-menu');
   const scroll = window.scrollY;
   if (!silencioso) {
@@ -367,12 +371,14 @@ function lecturasPrincipales() {
   const lista = [['datosIniciales', {}], ['inicio', {}]];
   if (es('electricista')) return lista.concat([['misTrabajosElectricos', {}]]);
   lista.push(['listarFallas', { ...FILTROS_FALLAS_INICIALES }], ['listarTrabajos', { estado: 'activos' }]);
-  if (es('admin', 'mecanico')) lista.push(['listarStock', {}], ['listarPreventivos', {}]);
+  if (es('admin', 'mecanico', 'supervisor')) lista.push(['listarStock', {}], ['listarPreventivos', {}]);
   if (es('mecanico')) lista.push(['misCobros', {}]);
   return lista;
 }
 function precargarPantallas() {
   if (estado.usuario && navigator.onLine !== false) setTimeout(() => precargar(lecturasPrincipales()), 1500);
+  // Encargado principal: una vez por día se revisa que la dirección de notificaciones siga igual
+  if (es('supervisor', 'admin') && navigator.onLine !== false) setTimeout(() => import('./notificaciones.js').then(n => n.revisarToken()), 4000);
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') precargarPantallas(); });
 window.addEventListener('online', precargarPantallas);

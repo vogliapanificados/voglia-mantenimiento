@@ -8,7 +8,7 @@
  */
 import { h, poner, vacio, dato, aviso, conBoton, confirmar, abrirModal, cargando, avisoError, fecha, fechaHora, hoyISO, PRIORIDADES } from '../ui.js';
 import { llamar, cargar } from '../api.js';
-import { es, datosAlDia, invalidarDatos, recargarDatos } from '../estado.js';
+import { es, datosAlDia, invalidarDatos, recargarDatos, soloMira } from '../estado.js';
 import { ir, ponerTitulo } from '../app.js';
 import { editorUsados } from '../repuestos-ui.js';
 
@@ -127,7 +127,9 @@ export async function pantallaPreventivo(cont, [idTarea]) {
   const recargar = () => ir('preventivo/' + idTarea);
   const acciones = [];
 
-  if (t.estado === 'En curso') {
+  if (soloMira()) {
+    // Encargado principal: solo mira el preventivo (lo hace el mecánico)
+  } else if (t.estado === 'En curso') {
     acciones.push(h('button', { class: 'btn btn-verde', onclick: () => ir('terminar-preventivo/' + idTarea) }, '✅ Terminar preventivo'));
   } else if (t.estado === 'Esperando reparación') {
     acciones.push(h('div', { class: 'tarjeta', style: { background: 'var(--amarillo-claro)' } },
@@ -373,8 +375,8 @@ export async function pantallaPlanPreventivo(cont) {
   };
 
   poner(cont,
-    h('button', { class: 'btn', onclick: nueva }, '+ Nueva tarea preventiva'),
-    h('p', { class: 'suave chico' }, 'Podés crear una tarea para una máquina o para todas las de un tipo de una vez. Los equipos de Externas no llevan preventivo.'),
+    soloMira() ? null : h('button', { class: 'btn', onclick: nueva }, '+ Nueva tarea preventiva'),
+    soloMira() ? null : h('p', { class: 'suave chico' }, 'Podés crear una tarea para una máquina o para todas las de un tipo de una vez. Los equipos de Externas no llevan preventivo.'),
     maquinas.length ? maquinas.map(m => [h('h2', null, m + ' (' + porMaquina[m].length + ')'), porMaquina[m].map(tarjetaPreventivo)])
       : vacio('Todavía no hay tareas. Cuando estén cargadas todas las máquinas, te propongo un plan inicial por tipo de máquina.'));
 }

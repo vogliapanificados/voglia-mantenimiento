@@ -5,6 +5,7 @@
  */
 import { h, poner, vacio, aviso, conBoton, cargando, avisoError, pesos, duracion, hoyISO } from '../ui.js';
 import { llamar } from '../api.js';
+import { soloMira } from '../estado.js';
 import { ir } from '../app.js';
 import { grafico, numeroGrande } from '../graficos.js';
 
@@ -41,6 +42,8 @@ export async function pantallaIndicadores(cont) {
 function dibujar(d) {
   const k = d.kpi, a = d.anterior;
   const conSector = !!d.sector;
+  // Encargado principal: sin costos (el backend no se los manda) ni el PDF (lleva costos)
+  const mira = soloMira();
   return [
     h('p', { class: 'suave chico' }, nombreMes(d.mes) + ' · ' + (d.sector || 'toda la planta') + ' · comparado con ' + nombreMes(mesAnterior(d.mes))),
 
@@ -58,8 +61,8 @@ function dibujar(d) {
       numeroGrande({ titulo: 'Tiempo de respuesta', valor: dur(k.respuesta), actual: k.respuesta, anterior: a.respuesta, formato: duracion, ayuda: 'de la carga a empezar' }),
       numeroGrande({ titulo: 'Tiempo entre fallas', valor: dur(k.mtbf), actual: k.mtbf, anterior: a.mtbf, masEsMalo: false, formato: duracion, ayuda: 'MTBF (más es mejor)' })),
 
-    h('h2', null, 'Costos'),
-    h('div', { class: 'kpis' },
+    mira ? null : h('h2', null, 'Costos'),
+    mira ? null : h('div', { class: 'kpis' },
       numeroGrande({ titulo: 'Mantenimiento', valor: pesos(k.costo_mantenimiento), actual: k.costo_mantenimiento, anterior: a.costo_mantenimiento, formato: pesos,
         ayuda: 'repuestos ' + pesos(k.costo_repuestos) + ' + materiales ' + pesos(k.costo_materiales || 0) + ' + services ' + pesos(k.costo_services) }),
       conSector ? null : numeroGrande({ titulo: 'Mano de obra', valor: pesos(k.mano_obra), actual: k.mano_obra, anterior: a.mano_obra, formato: pesos,
@@ -81,7 +84,7 @@ function dibujar(d) {
       items: d.mas_lentas.map(x => ({ etiqueta: x.maquina, valor: x.mttr, texto: x.mttr_texto, detalle: x.mttr_texto + ' en promedio · ' + x.reparaciones + ' reparación(es)' })) }),
     grafico({ titulo: 'Menos tiempo entre fallas', subtitulo: 'MTBF: las que fallan más seguido (menos es peor).',
       items: d.mtbf_maquinas.map(x => ({ etiqueta: x.maquina, valor: x.mtbf, texto: x.mtbf_texto })) }),
-    grafico({ titulo: 'Costo por máquina', subtitulo: 'Repuestos con precio cargado + services externos.',
+    mira ? null : grafico({ titulo: 'Costo por máquina', subtitulo: 'Repuestos con precio cargado + services externos.',
       items: d.costos_maquinas.map(x => ({ etiqueta: x.maquina, valor: x.costo, texto: x.costo_texto })) }),
 
     // ---------- Fallas ----------
@@ -97,12 +100,12 @@ function dibujar(d) {
     h('h2', null, 'Últimos 12 meses'),
     grafico({ titulo: 'Fallas por mes', tipo: 'columnas', cadaEtiqueta: 2, items: d.evolucion.map(e => ({ etiqueta: mesCorto(e.mes), valor: e.fallas, texto: e.fallas + ' fallas' })) }),
     grafico({ titulo: 'Horas paradas por mes', tipo: 'columnas', cadaEtiqueta: 2, items: d.evolucion.map(e => ({ etiqueta: mesCorto(e.mes), valor: e.horas_parada, texto: e.horas_parada + ' h' })) }),
-    grafico({ titulo: 'Costo de mantenimiento por mes', tipo: 'columnas', cadaEtiqueta: 2, items: d.evolucion.map(e => ({ etiqueta: mesCorto(e.mes), valor: e.costo, texto: pesos(e.costo) })) }),
+    mira ? null : grafico({ titulo: 'Costo de mantenimiento por mes', tipo: 'columnas', cadaEtiqueta: 2, items: d.evolucion.map(e => ({ etiqueta: mesCorto(e.mes), valor: e.costo, texto: pesos(e.costo) })) }),
 
     // ---------- PDF ----------
-    h('div', { class: 'separador' }),
-    h('button', { class: 'btn', onclick: (ev) => descargarPdf(ev.currentTarget, d.mes) }, '📄 Descargar el informe PDF de ' + nombreMes(d.mes)),
-    h('p', { class: 'suave chico' }, 'El PDF es de toda la planta y queda guardado en tu Drive (carpeta "Voglia Mantenimiento - Informes").')
+    mira ? null : h('div', { class: 'separador' }),
+    mira ? null : h('button', { class: 'btn', onclick: (ev) => descargarPdf(ev.currentTarget, d.mes) }, '📄 Descargar el informe PDF de ' + nombreMes(d.mes)),
+    mira ? null : h('p', { class: 'suave chico' }, 'El PDF es de toda la planta y queda guardado en tu Drive (carpeta "Voglia Mantenimiento - Informes").')
   ];
 }
 

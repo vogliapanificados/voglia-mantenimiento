@@ -30,6 +30,15 @@ export async function pantallaReportar(cont) {
   });
 }
 
+/** Encargado principal (05/12/2026): pedir repuestos eligiendo primero la máquina. */
+export async function pantallaElegirPedido(cont) {
+  return elegirMaquina(cont, {
+    pregunta: '¿Para qué máquina son los repuestos?',
+    destino: (m) => 'pedido/' + m.id_maquina,
+    nota: (m) => m.incidente ? 'Tiene una falla abierta: el pedido queda en esa falla.' : ''
+  });
+}
+
 /**
  * Lista de máquinas para elegir una (buscador, las últimas usadas primero y el resto por sector).
  * opciones: { pregunta, destino(m) → ruta, nota(m) → texto debajo, arriba: elementos antes del buscador }

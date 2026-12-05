@@ -1,9 +1,10 @@
 /**
- * Mi cuenta: datos del usuario, cambiar mi PIN y cerrar sesión.
+ * Mi cuenta: datos del usuario, cambiar mi PIN, notificaciones (encargado principal) y cerrar sesión.
  */
 import { h, poner, aviso, conBoton, confirmar, dato, ROLES } from '../ui.js';
 import { llamar, cargar, borrarSesion, olvidarLecturas } from '../api.js';
-import { estado } from '../estado.js';
+import { estado, es } from '../estado.js';
+import { estadoEnEsteCelular, activar, apagar, probar } from '../notificaciones.js';
 import { salir } from '../app.js';
 import { contar } from '../cola.js';
 import { LECTURAS, vaciar } from '../almacen.js';
@@ -62,9 +63,44 @@ export async function pantallaCuenta(cont) {
       h('label', { class: 'campo' }, h('span', null, 'Repetí el PIN nuevo'), repetir),
       h('button', { class: 'btn', onclick: (ev) => cambiarPin(ev.currentTarget) }, 'Cambiar PIN')),
 
+    // Notificaciones en el celular: las recibe el encargado principal (Juan tiene Telegram)
+    es('supervisor', 'admin') ? [h('h2', null, '🔔 Notificaciones'), seccionNotificaciones()] : null,
+
     h('h2', null, 'Instalar la app'),
     h('div', { class: 'tarjeta' }, instruccionesInstalacion()),
 
     h('div', { style: { height: '10px' } }),
     h('button', { class: 'btn btn-peligro', onclick: (ev) => cerrarSesion(ev.currentTarget) }, 'Cerrar sesión'));
+}
+
+/** Activar / probar / apagar las notificaciones en este celular. */
+function seccionNotificaciones() {
+  const caja = h('div', { class: 'tarjeta' });
+  const accion = (texto, clase, fn) => h('button', {
+    class: 'btn ' + clase, onclick: (ev) => conBoton(ev.currentTarget, async () => {
+      const mensaje = await fn();
+      aviso(mensaje, 'ok', 6);
+      dibujar();
+    })
+  }, texto);
+  const explicacion = es('supervisor')
+    ? 'Te llegan al celular, aunque tengas la app cerrada: fallas, reparaciones, pedidos de repuestos y materiales, trabajos, preventivos y stock bajo. No te llegan las que cargás vos.'
+    : 'Las notificaciones son para el encargado principal (a vos te llegan por Telegram). Podés activarlas acá solo para probar cómo le llegan.';
+  function dibujar() {
+    const e = estadoEnEsteCelular();
+    const textos = {
+      'activas': '✅ Activadas en este celular.',
+      'apagadas': 'Apagadas en este celular.',
+      'bloqueadas': '🚫 Bloqueaste las notificaciones de la app. Para activarlas: mantené apretado el ícono de la app › Información de la app › Notificaciones › Permitir. Después volvé acá.',
+      'no-soportadas': 'Este celular o navegador no permite notificaciones. Instalá la app y abrila desde el ícono (en Android, con Chrome).',
+      'sin-configurar': 'Todavía no están configuradas: falta un paso de Juan.'
+    };
+    poner(caja,
+      h('p', { class: 'suave chico' }, explicacion),
+      h('p', { class: 'negrita' }, textos[e]),
+      e === 'apagadas' ? accion('🔔 Activar notificaciones', '', activar) : null,
+      e === 'activas' ? [accion('Mandarme una de prueba', 'btn-secundario', probar), accion('Apagar en este celular', 'btn-secundario', apagar)] : null);
+  }
+  dibujar();
+  return caja;
 }

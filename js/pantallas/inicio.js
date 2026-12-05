@@ -3,13 +3,15 @@
  *  - Encargado: "Reportar una falla" / "Pedir un trabajo" + Ahora en la planta + Lo que reporté / pedí.
  *  - Mecánico: sus tareas (lo que está haciendo + para hacer, por urgencia) con los botones a mano.
  *  - Admin: estado + Necesita tu atención + Tareas del equipo + acciones.
+ *  - Encargado principal (supervisor): el mismo Inicio que el admin, sin los botones de hacer
+ *    las tareas (solo Externas: llamar al service / registrar la visita) y sin montos.
  */
 import {
   h, poner, vacio, aviso, conBoton, confirmar, etiquetaPrioridad, etiquetaEstado, claseEstado,
   hace, fecha, fechaHora, chipPendiente
 } from '../ui.js';
 import { llamar, cargar } from '../api.js';
-import { estado, invalidarDatos } from '../estado.js';
+import { estado, invalidarDatos, soloMira } from '../estado.js';
 import { ir } from '../app.js';
 import { etiquetaUrgencia } from './tareas.js';
 import { etiquetaEstadoPrev } from './preventivo.js';
@@ -154,7 +156,10 @@ export function tarjetaTarea(x, recargar) {
   };
 
   let botones;
-  if (esFalla && x.externa) {
+  if (soloMira() && !(esFalla && x.externa)) {
+    // Encargado principal: mira las tareas del equipo; en una falla puede pedir repuestos
+    botones = esFalla ? [boton('🛒 Pedir repuestos', 'btn-secundario', () => ir('pedido/' + x.id_maquina))] : [];
+  } else if (esFalla && x.externa) {
     botones = enCurso ? [boton('✅ Registrar visita y cerrar', 'btn-verde', () => ir('cierre-externa/' + x.id_maquina))]
       : [boton('📞 Llamé al service', 'btn-amarillo', empezar)];
   } else if (enCurso) {
@@ -200,7 +205,7 @@ function tarjetaPreventivoTarea(x, recargar) {
     h('div', { class: 'suave chico', style: { marginTop: '4px' } },
       enCurso ? '🔧 ' + x.mecanico + ' · empezó ' + hace(x.inicio)
         : esperando ? 'Espera a que se repare la falla' : 'Toca el ' + fecha(x.fecha)),
-    esperando ? null : h('div', { class: 'fila-botones', style: { marginTop: '10px' } },
+    esperando || soloMira() ? null : h('div', { class: 'fila-botones', style: { marginTop: '10px' } },
       enCurso ? boton('✅ Terminar', 'btn-verde', () => ir('terminar-preventivo/' + x.id_tarea))
         : boton(x.grupo === 99 ? '🔧 Adelantar' : '🔧 Empezar', 'btn-amarillo', empezar)));
 }
@@ -223,7 +228,11 @@ function inicioAdmin(d, recargar) {
     h('div', { class: 'fila-botones' },
       h('button', { class: 'btn btn-rojo', onclick: () => ir('reportar') }, '⚠️ Reportar falla'),
       h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-trabajo') }, '🛠️ Pedir trabajo')),
-    h('h2', null, 'Necesita tu atención'),
+    // Encargado principal: pedir repuestos (eligiendo la máquina) y materiales sueltos
+    soloMira() ? h('div', { class: 'fila-botones' },
+      h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-repuestos') }, '🛒 Pedir repuestos'),
+      h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-materiales') }, '🧰 Pedir materiales')) : null,
+    h('h2', null, soloMira() ? 'Para tener en cuenta' : 'Necesita tu atención'),
     d.atencion.length ? d.atencion.map(a => tarjetaAtencion(a, recargar)) : h('div', { class: 'tarjeta centro' }, '👌 Nada urgente por ahora.'),
     h('h2', null, 'Tareas del equipo (' + tareas.length + ')'),
     cajaTareas

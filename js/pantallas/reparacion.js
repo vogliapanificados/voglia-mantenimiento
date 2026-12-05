@@ -7,7 +7,7 @@
  */
 import { h, poner, aviso, conBoton, confirmar } from '../ui.js';
 import { llamar, cargar } from '../api.js';
-import { invalidarDatos, datosAlDia } from '../estado.js';
+import { invalidarDatos, datosAlDia, soloMira } from '../estado.js';
 import { ir, ponerTitulo } from '../app.js';
 import { selectorFotos } from '../fotos.js';
 import { formularioPedido, editorUsados } from '../repuestos-ui.js';
@@ -26,7 +26,9 @@ async function traerEnReparacion(idMaquina) {
 // ============================================================
 
 export async function pantallaPedido(cont, [idMaquina]) {
-  const [d, datos] = await Promise.all([traerEnReparacion(idMaquina), datosAlDia()]);
+  // El encargado principal pide sin que haya una reparación en curso (05/12/2026)
+  const traer = soloMira() ? llamar('detalleMaquina', { id_maquina: idMaquina }) : traerEnReparacion(idMaquina);
+  const [d, datos] = await Promise.all([traer, datosAlDia()]);
   ponerTitulo('Pedir repuestos · ' + d.maquina.nombre);
   const form = formularioPedido({ catalogo: d.catalogo, conMaquina: true, stock: datos.stock, materiales: datos.materiales || [] });
 
@@ -173,12 +175,12 @@ export async function pantallaCierreExterna(cont, [idMaquina]) {
   }
 
   poner(cont,
-    h('p', { class: 'suave' }, 'Equipo de Externas: registrá lo que hizo el service. El costo solo lo ves vos.'),
+    h('p', { class: 'suave' }, soloMira() ? 'Equipo de Externas: registrá lo que hizo el service. El costo lo carga Juan.' : 'Equipo de Externas: registrá lo que hizo el service. El costo solo lo ves vos.'),
     h('label', { class: 'campo' }, h('span', null, 'Service'), service),
     (datos.services || []).length ? null : h('p', { class: 'suave chico' }, 'Primero cargá el service en Admin › Services técnicos.'),
     h('label', { class: 'campo' }, h('span', null, 'Técnico'), tecnico),
     h('label', { class: 'campo' }, h('span', null, 'Qué hizo'), trabajo),
-    h('label', { class: 'campo' }, h('span', null, 'Costo ($)'), costo),
+    soloMira() ? null : h('label', { class: 'campo' }, h('span', null, 'Costo ($)'), costo),
     causa.elementos,
     h('h2', null, 'Fotos'), selector.elemento,
     h('div', { class: 'separador' }),

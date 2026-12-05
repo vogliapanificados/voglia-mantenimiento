@@ -8,7 +8,7 @@ import {
   fecha, fechaHora, pesos, leerMonto, hoyISO, etiquetaEstado, ROLES
 } from '../ui.js';
 import { llamar, cargar } from '../api.js';
-import { estado, recargarDatos, invalidarDatos } from '../estado.js';
+import { estado, recargarDatos, invalidarDatos, soloMira } from '../estado.js';
 import { ir } from '../app.js';
 
 // ============================================================
@@ -22,6 +22,24 @@ export async function pantallaAdmin(cont) {
       h('div', { class: 'suave chico' }, texto));
 
   // Configuración agrupada por tema. Lo del día a día está en Inicio y lo histórico en Registro.
+  // El encargado principal (supervisor) ve todo menos Pagos, y sin poder modificar.
+  if (soloMira()) {
+    return poner(cont,
+      h('p', { class: 'suave' }, 'Podés ver toda la configuración. Los cambios los hace Juan.'),
+      h('h2', null, 'Máquinas y planta'),
+      opcion('🏭', 'Máquinas', 'Todas las máquinas, con su ficha', 'admin/maquinas'),
+      opcion('🔵', 'Plan preventivo', 'Tareas preventivas de cada máquina', 'admin/preventivo'),
+      opcion('📝', 'Listas', 'Sectores, tipos de falla, causas, materiales y tipos de máquina', 'admin/listas'),
+      h('h2', null, 'Repuestos y compras'),
+      opcion('📦', 'Repuestos y stock', 'Pedidos, stock, usados, catálogo y sugeridos', 'admin/repuestos'),
+      opcion('🏪', 'Proveedores', 'Casas de repuestos', 'admin/proveedores'),
+      h('h2', null, 'Personas y services'),
+      opcion('👥', 'Usuarios', 'Quiénes usan la app', 'admin/usuarios'),
+      opcion('🧰', 'Services técnicos', 'Empresas y técnicos que atienden las máquinas', 'admin/services'),
+      h('h2', null, 'Configuración'),
+      opcion('🔔', 'Avisos automáticos', 'Cuándo llegan los avisos', 'admin/avisos'),
+      opcion('👤', 'Mi cuenta', 'Cambiar mi PIN, notificaciones, cerrar sesión', 'cuenta'));
+  }
   poner(cont,
     h('h2', null, 'Máquinas y planta'),
     opcion('🏭', 'Máquinas', 'Alta, ficha técnica, sector y baja', 'admin/maquinas'),
@@ -317,9 +335,10 @@ export async function pantallaUsuarios(cont) {
   const recargar = () => ir('admin/usuarios');
   usuarios.sort((a, b) => (a.activo === b.activo ? 0 : a.activo === 'SI' ? -1 : 1) || a.nombre.localeCompare(b.nombre, 'es'));
 
+  const mira = soloMira();
   poner(cont,
-    h('button', { class: 'btn', onclick: () => nuevoUsuario(recargar) }, '+ Nuevo usuario'),
-    usuarios.map(u => h('button', { class: 'tarjeta tarjeta-tocable', onclick: () => editarUsuario(u, recargar) },
+    mira ? null : h('button', { class: 'btn', onclick: () => nuevoUsuario(recargar) }, '+ Nuevo usuario'),
+    usuarios.map(u => h(mira ? 'div' : 'button', { class: 'tarjeta' + (mira ? '' : ' tarjeta-tocable'), onclick: mira ? null : () => editarUsuario(u, recargar) },
       h('div', { class: 'fila' },
         h('span', { class: 'negrita crece' }, u.nombre),
         u.activo !== 'SI' ? h('span', { class: 'etiqueta inactiva' }, 'Inactivo') : null,
@@ -499,12 +518,13 @@ export async function pantallaAdminMaquinas(cont) {
     g.maquinas.push(m);
   });
 
+  const mira = soloMira(); // encargado principal: tocar una máquina abre su ficha (no la edita)
   poner(cont,
-    h('button', { class: 'btn', onclick: () => nuevaMaquina(recargar) }, '+ Nueva máquina'),
-    h('p', { class: 'suave chico' }, 'Para cargar muchas de una vez, usá la pestaña Importar de la planilla.'),
+    mira ? null : h('button', { class: 'btn', onclick: () => nuevaMaquina(recargar) }, '+ Nueva máquina'),
+    mira ? null : h('p', { class: 'suave chico' }, 'Para cargar muchas de una vez, usá la pestaña Importar de la planilla.'),
     grupos.length ? grupos.map(g => [
       h('h2', null, g.titulo + ' (' + g.maquinas.length + ')'),
-      g.maquinas.map(m => h('button', { class: 'tarjeta tarjeta-tocable', onclick: () => abrirEditarMaquina(m, recargar) },
+      g.maquinas.map(m => h('button', { class: 'tarjeta tarjeta-tocable', onclick: () => mira ? ir('maquina/' + m.id_maquina) : abrirEditarMaquina(m, recargar) },
         h('div', { class: 'fila' },
           h('span', { class: 'negrita crece' }, m.nombre),
           m.activa === 'SI' ? etiquetaEstado(m.estado) : h('span', { class: 'etiqueta inactiva' }, 'Dada de baja')),
@@ -585,6 +605,18 @@ export async function pantallaListas(cont) {
     ]);
     setTimeout(() => campo.focus(), 50);
   };
+
+  // Encargado principal: ve las listas sin los botones de editar / quitar / agregar
+  if (soloMira()) {
+    const lista = (items) => h('div', { class: 'tarjeta' }, h('ul', { class: 'lista' }, items.map(t => h('li', null, t))));
+    return poner(cont,
+      h('h2', null, 'Sectores'), lista(datos.sectores.map(s => s.sector)),
+      h('h2', null, 'Tipos de falla'),
+      (datos.categorias_falla || []).map(cat => [h('h3', null, cat), lista((datos.fallas_por_categoria || {})[cat] || [])]),
+      h('h2', null, 'Causas de falla'), lista(datos.causas || []),
+      h('h2', null, '🧰 Materiales'), lista((datos.materiales || []).map(m => m.material + (m.medida ? ' (' + m.medida + ')' : ''))),
+      h('h2', null, 'Tipos de máquina'), lista(datos.tipos_maquina));
+  }
 
   const quitar = async (texto, fn) => {
     const ok = await confirmar({ titulo: 'Quitar de la lista', texto: '"' + texto + '" deja de aparecer para elegir. Lo ya cargado no cambia. Para volver a usarlo, se reactiva desde la planilla.', si: 'Quitar', claseSi: 'btn btn-rojo' });
@@ -691,9 +723,10 @@ async function pantallaContactos(cont, def) {
     ]);
   };
 
+  const mira = soloMira();
   poner(cont,
-    h('button', { class: 'btn', onclick: () => editar(null) }, '+ Nuevo ' + def.singular),
-    def.ayuda ? h('p', { class: 'suave chico' }, def.ayuda) : null,
+    mira ? null : h('button', { class: 'btn', onclick: () => editar(null) }, '+ Nuevo ' + def.singular),
+    def.ayuda && !mira ? h('p', { class: 'suave chico' }, def.ayuda) : null,
     lista.length ? lista.map(item => h('div', { class: 'tarjeta' },
       h('div', { class: 'fila' },
         h('span', { class: 'negrita crece' }, item[def.principal]),
@@ -701,7 +734,7 @@ async function pantallaContactos(cont, def) {
       item[def.secundario] ? h('div', { class: 'suave chico' }, item[def.secundario]) : null,
       h('div', { class: 'fila', style: { marginTop: '6px' } },
         item.telefono ? h('a', { href: 'tel:' + String(item.telefono).replace(/[^\d+]/g, ''), class: 'crece' }, '📞 ' + item.telefono) : h('span', { class: 'crece' }),
-        h('button', { class: 'btn-link', onclick: () => editar(item) }, 'Editar'))))
+        mira ? null : h('button', { class: 'btn-link', onclick: () => editar(item) }, 'Editar'))))
       : vacio('Todavía no hay ' + def.plural + ' cargados.'));
 }
 
@@ -754,15 +787,18 @@ export async function pantallaAvisos(cont) {
       : h('input', { type: 'number', inputmode: 'numeric', min: 1, value: c.valor });
   });
 
+  const mira = soloMira();
+  if (mira) Object.values(inputs).forEach(i => { i.disabled = true; });
   poner(cont,
-    h('p', { class: 'suave' }, 'Cuándo te llegan los avisos automáticos por Telegram. Se revisan cada 15 minutos (se activan desde la planilla: menú Voglia › Activar avisos automáticos). Cada aviso llega una sola vez.'),
+    mira ? h('p', { class: 'suave' }, 'Cuándo se mandan los avisos automáticos (los cambia Juan).') : null,
+    mira ? null : h('p', { class: 'suave' }, 'Cuándo te llegan los avisos automáticos por Telegram. Se revisan cada 15 minutos (se activan desde la planilla: menú Voglia › Activar avisos automáticos). Cada aviso llega una sola vez.'),
     config.map(c => {
       const et = ETIQUETAS_CONFIG[c.clave] || [c.clave, c.descripcion];
       return h('label', { class: 'campo' }, h('span', null, et[0]), inputs[c.clave],
         h('div', { class: 'suave chico', style: { marginTop: '4px' } }, et[1] +
           (c.clave === 'min_sin_atender' || c.clave === 'min_reparacion_larga' ? ' (60 = 1 hora, 480 = 8 horas)' : '')));
     }),
-    h('button', {
+    mira ? null : h('button', {
       class: 'btn', onclick: (ev) => conBoton(ev.currentTarget, async () => {
         const valores = {};
         config.forEach(c => { valores[c.clave] = String(inputs[c.clave].value).trim(); });
@@ -821,11 +857,13 @@ export async function pantallaVisitas(cont) {
     ]);
   };
 
+  // Encargado principal: ve las visitas sin costos y no registra visitas sueltas
+  const mira = soloMira();
   poner(cont,
-    h('button', { class: 'btn', onclick: nueva }, '+ Registrar visita'),
-    h('div', { class: 'tarjeta' }, dato('Visitas', String(r.visitas.length)), dato('Total gastado', r.total_texto)),
+    mira ? null : h('button', { class: 'btn', onclick: nueva }, '+ Registrar visita'),
+    h('div', { class: 'tarjeta' }, dato('Visitas', String(r.visitas.length)), mira ? null : dato('Total gastado', r.total_texto)),
     r.visitas.length ? r.visitas.map(v => h('div', { class: 'tarjeta' },
-      h('div', { class: 'fila' }, h('span', { class: 'negrita crece' }, v.maquina), h('b', null, v.costo === '' ? '—' : pesos(v.costo))),
+      h('div', { class: 'fila' }, h('span', { class: 'negrita crece' }, v.maquina), mira ? null : h('b', null, v.costo === '' ? '—' : pesos(v.costo))),
       h('div', null, v.service + (v.tecnico ? ' · ' + v.tecnico : '')),
       h('p', { class: 'chico' }, v.trabajo),
       h('div', { class: 'suave chico' }, fecha(v.fecha) + (v.id_incidente ? ' · cerró la falla ' + v.id_incidente : '') + ' · cargó ' + v.cargado_por)))

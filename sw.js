@@ -79,6 +79,30 @@ self.addEventListener('activate', (ev) => {
   );
 });
 
+// ---------- Notificaciones (Firebase Cloud Messaging, 05/12/2026) ----------
+// El backend manda solo "data" (titulo, cuerpo, url) y la notificación la arma este
+// service worker: así llega aunque la app esté cerrada y sin cargar la librería de Firebase acá.
+self.addEventListener('push', (ev) => {
+  let p = {};
+  try { p = ev.data ? ev.data.json() : {}; } catch (e) { p = { data: { cuerpo: ev.data ? ev.data.text() : '' } }; }
+  const d = p.data || (p.notification ? { titulo: p.notification.title, cuerpo: p.notification.body } : p);
+  ev.waitUntil(self.registration.showNotification(d.titulo || 'Voglia Mantenimiento', {
+    body: d.cuerpo || '', icon: 'icons/icono-192.png', badge: 'icons/favicon-32.png',
+    data: { url: d.url || '#/inicio' }, vibrate: [120, 60, 120]
+  }));
+});
+
+// Tocar la notificación abre la app (o la trae al frente) en la pantalla del aviso
+self.addEventListener('notificationclick', (ev) => {
+  ev.notification.close();
+  const destino = new URL((ev.notification.data && ev.notification.data.url) || '#/inicio', self.registration.scope).href;
+  ev.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
+    const abierta = ventanas.find((v) => v.url.startsWith(self.registration.scope));
+    if (abierta) return abierta.focus().then((v) => (v && v.navigate ? v.navigate(destino) : v));
+    return self.clients.openWindow(destino);
+  }));
+});
+
 self.addEventListener('fetch', (ev) => {
   const pedido = ev.request;
   if (pedido.method !== 'GET') return; // el backend se llama con POST: no se toca

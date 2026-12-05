@@ -18,6 +18,19 @@ export function es(...roles) {
   return !!estado.usuario && roles.includes(estado.usuario.rol);
 }
 
+/**
+ * Admin y encargado principal (supervisor, 05/12/2026) ven las mismas pantallas.
+ * El encargado principal solo mira: no modifica nada y no ve montos (el backend no se los manda).
+ */
+export function veTodo() {
+  return es('admin', 'supervisor');
+}
+
+/** ¿Es el encargado principal (ve todo pero no modifica)? */
+export function soloMira() {
+  return es('supervisor');
+}
+
 /** Trae todo lo necesario del backend (máquinas, listas, catálogo). */
 export async function recargarDatos() {
   const datos = await llamar('datosIniciales');

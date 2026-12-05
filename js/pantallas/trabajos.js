@@ -39,7 +39,7 @@ export async function pantallaTrabajos(cont) {
   const opciones = [['activos', 'Pendientes y en curso'], ['Terminado', 'Terminados'], ['Cancelado', 'Cancelados'], ['todos', 'Todos']];
 
   poner(cont,
-    es('admin', 'encargado') ? h('button', { class: 'btn', onclick: () => ir('pedir-trabajo') }, '+ Pedir un trabajo')
+    es('admin', 'encargado', 'supervisor') ? h('button', { class: 'btn', onclick: () => ir('pedir-trabajo') }, '+ Pedir un trabajo')
       : es('mecanico') ? h('button', { class: 'btn', onclick: () => ir('pedir-trabajo') }, '📝 Anotar un trabajo pendiente') : null,
     h('div', { class: 'filtros' }, opciones.map(([v, t]) =>
       h('button', { class: 'filtro' + (filtro === v ? ' elegido' : ''), onclick: () => { filtro = v; ir('registro/trabajos'); } }, t))),

@@ -20,9 +20,9 @@ function pestanas() {
     { clave: 'fallas', texto: '⚠️ Fallas', fn: pantallaFallas },
     { clave: 'trabajos', texto: '🛠️ Trabajos', fn: pantallaTrabajos }
   ];
-  if (es('admin', 'mecanico')) lista.push({ clave: 'preventivos', texto: '🔵 Preventivos', fn: pantallaPreventivos });
+  if (es('admin', 'mecanico', 'supervisor')) lista.push({ clave: 'preventivos', texto: '🔵 Preventivos', fn: pantallaPreventivos });
   if (es('mecanico')) lista.push({ clave: 'stock', texto: '📦 Stock', fn: pantallaStockMecanico });
-  if (es('admin')) lista.push({ clave: 'services', texto: '🧾 Services', fn: pantallaVisitas });
+  if (es('admin', 'supervisor')) lista.push({ clave: 'services', texto: '🧾 Services', fn: pantallaVisitas });
   return lista;
 }
 

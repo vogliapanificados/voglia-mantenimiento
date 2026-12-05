@@ -8,7 +8,7 @@ import {
   fechaHora, hace, normalizar, ESTADOS
 } from '../ui.js';
 import { llamar, cargar } from '../api.js';
-import { es, recargarDatos, invalidarDatos } from '../estado.js';
+import { es, recargarDatos, invalidarDatos, soloMira, veTodo } from '../estado.js';
 import { ir, ponerTitulo } from '../app.js';
 import { abrirEditarMaquina } from './admin.js';
 import { galeriaFotos, galeriaFotosMaquina, selectorFotos, NITIDA } from '../fotos.js';
@@ -102,7 +102,8 @@ export async function pantallaMaquina(cont, [idMaquina]) {
 
   const activa = m.activa === 'SI';
   const externa = m.sector === 'Externas'; // la atiende un service: solo el admin la gestiona
-  const puedeReparar = externa ? es('admin') : es('admin', 'mecanico');
+  // Externas: admin y encargado principal (llamar al service / registrar la visita)
+  const puedeReparar = externa ? es('admin', 'supervisor') : es('admin', 'mecanico');
   const recargar = () => { invalidarDatos(); ir('maquina/' + idMaquina); };
 
   const acciones = [];
@@ -136,10 +137,14 @@ export async function pantallaMaquina(cont, [idMaquina]) {
       acciones.push(h('button', { class: 'btn btn-secundario', onclick: () => ir('falla/' + idMaquina) }, '➕ Agregar otra falla / nota'));
     }
   }
+  // Encargado principal: puede pedir repuestos para la máquina sin que haya una reparación en curso
+  if (activa && !externa && soloMira()) {
+    acciones.splice(1, 0, h('button', { class: 'btn', onclick: () => ir('pedido/' + idMaquina) }, '🛒 Pedir repuestos'));
+  }
   if (activa && es('electricista')) {
     acciones.unshift(h('button', { class: 'btn btn-verde', onclick: () => ir('trabajo-electrico/' + idMaquina) }, '⚡ Cargar un trabajo en esta máquina'));
   }
-  if (activa && !externa && es('admin', 'encargado', 'mecanico')) {
+  if (activa && !externa && es('admin', 'encargado', 'mecanico', 'supervisor')) {
     acciones.push(h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-trabajo/' + idMaquina) },
       es('mecanico') ? '📝 Anotar un trabajo pendiente' : '🛠️ Pedir un trabajo en esta máquina'));
   }
@@ -152,14 +157,14 @@ export async function pantallaMaquina(cont, [idMaquina]) {
     !activa ? h('div', { class: 'tarjeta' }, h('span', { class: 'etiqueta inactiva' }, 'Dada de baja'),
       ' Esta máquina no aparece en el listado.') : null,
     externa && activa ? h('p', { class: 'suave chico' }, '🧰 Equipo de Externas: lo atiende un service externo' +
-      (es('admin') ? '.' : '. Cargá la falla y Juan llama al service.')) : null,
+      (veTodo() ? '.' : '. Cargá la falla y Juan llama al service.')) : null,
     inc ? tarjetaIncidente(inc) : null,
     (d.trabajos || []).length ? [h('h2', null, 'Trabajos varios'), d.trabajos.map(tarjetaTrabajo)] : null,
-    (d.preventivos || []).length && es('admin', 'mecanico') ? [h('h2', null, 'Preventivo'), d.preventivos.map(tarjetaPreventivo)] : null,
+    (d.preventivos || []).length && es('admin', 'mecanico', 'supervisor') ? [h('h2', null, 'Preventivo'), d.preventivos.map(tarjetaPreventivo)] : null,
     acciones,
     seccionFotos(m, d.fotos_maquina || []),
     tarjetaFicha(m, d.service),
-    puedeReparar && activa && !externa ? seccionCatalogo(idMaquina, d.catalogo) : null);
+    (puedeReparar || soloMira()) && activa && !externa ? seccionCatalogo(idMaquina, d.catalogo) : null);
 }
 
 // ---------- Fotos de la máquina (decidido con Juan: hasta 6, con nombre; solo el admin sube y borra) ----------

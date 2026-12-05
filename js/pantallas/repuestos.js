@@ -4,12 +4,14 @@
  *      Pedidos (cargar precio y proveedor; "entra a stock"; "no se compró")
  *      · Stock (alta, ingresos, ajustes, movimientos) · Usados · Catálogo · Sugeridos
  *  - Registro › Stock (mecánico): qué hay y cuánto, sin precios.
+ *  - Encargado principal (supervisor, 05/12/2026): ve las mismas pestañas sin precios ni costos
+ *    (el backend no se los manda) y sin los botones de cambiar.
  */
 import {
   h, poner, vacio, dato, aviso, conBoton, abrirModal, cargando, avisoError, fechaHora, pesos, normalizar, hoyISO
 } from '../ui.js';
 import { llamar, cargar } from '../api.js';
-import { datosAlDia, invalidarDatos } from '../estado.js';
+import { datosAlDia, invalidarDatos, soloMira } from '../estado.js';
 import { ir } from '../app.js';
 
 const nombre = (r) => r.repuesto + (r.medida ? ' (' + r.medida + ')' : '');
@@ -67,15 +69,17 @@ export async function pantallaRepuestos(cont, [pedida]) {
 let filtroPedidos = 'sin_precio';
 
 async function vistaPedidos(cont) {
+  const mira = soloMira();
+  if (mira) filtroPedidos = 'todos'; // "sin precio" es tarea de Juan
   const [r, datos, proveedores] = await Promise.all([
     llamar('listarPedidosAdmin', { filtro: filtroPedidos }), datosAlDia(), llamar('listarProveedores')
   ]);
   const recargar = () => ir('admin/repuestos/pedidos');
   poner(cont,
-    h('div', { class: 'filtros' },
+    mira ? null : h('div', { class: 'filtros' },
       [['sin_precio', 'Sin precio'], ['todos', 'Todos']].map(([v, t]) =>
         h('button', { class: 'filtro' + (filtroPedidos === v ? ' elegido' : ''), onclick: () => { filtroPedidos = v; recargar(); } }, t))),
-    filtroPedidos === 'todos' ? h('div', { class: 'tarjeta' }, dato('Total gastado en repuestos y materiales', pesos(r.total))) : null,
+    filtroPedidos === 'todos' && !mira ? h('div', { class: 'tarjeta' }, dato('Total gastado en repuestos y materiales', pesos(r.total))) : null,
     r.pedidos.length ? r.pedidos.map(p => h('div', { class: 'tarjeta' },
       h('div', { class: 'fila' }, h('span', { class: 'negrita crece' }, '🛒 ' + p.maquina), p.total ? h('b', null, pesos(p.total)) : null),
       h('div', { class: 'suave chico' }, p.pedido_por + ' · ' + fechaHora(p.fecha) + ' · ' + p.id_pedido),
@@ -83,9 +87,9 @@ async function vistaPedidos(cont) {
         h('div', { class: 'crece' },
           h('div', null, (it.clase === 'Material' ? '🧰 ' : '') + it.cantidad + ' × ' + nombre(it) + (it.detalle ? ' — ' + it.detalle : '')),
           h('div', { class: 'suave chico' },
-            it.compra === 'Comprado' ? '✅ ' + pesos(it.costo_total) + (it.proveedor ? ' · ' + it.proveedor : '') + (it.id_stock ? ' · 📦 entró al stock' : '')
-              : it.compra === 'No se compró' ? '✖️ No se compró' : '⏳ Sin precio')),
-        h('button', { class: 'btn-link', onclick: () => cargarPrecio(it, datos.stock, proveedores, recargar) }, it.compra ? 'Cambiar' : 'Cargar precio'))))))
+            it.compra === 'Comprado' ? '✅ ' + (mira ? 'Comprado' : pesos(it.costo_total)) + (it.proveedor ? ' · ' + it.proveedor : '') + (it.id_stock ? ' · 📦 entró al stock' : '')
+              : it.compra === 'No se compró' ? '✖️ No se compró' : mira ? '⏳ Pendiente de compra' : '⏳ Sin precio')),
+        mira ? null : h('button', { class: 'btn-link', onclick: () => cargarPrecio(it, datos.stock, proveedores, recargar) }, it.compra ? 'Cambiar' : 'Cargar precio'))))))
       : vacio(filtroPedidos === 'sin_precio' ? '👌 No hay pedidos sin precio.' : 'Todavía no hay pedidos.'));
 }
 
@@ -142,8 +146,8 @@ async function vistaStock(cont) {
   const activos = lista.filter(s => s.activo === 'SI');
   const bajos = activos.filter(s => s.bajo);
   poner(cont,
-    h('button', { class: 'btn', onclick: () => editarStock(null, recargar) }, '+ Agregar al stock (repuesto o material)'),
-    h('p', { class: 'suave chico' }, 'Solo se controla el stock de lo que agregues acá. Mirá "💡 Sugeridos" para saber qué conviene tener. 🧰 = material.'),
+    soloMira() ? null : h('button', { class: 'btn', onclick: () => editarStock(null, recargar) }, '+ Agregar al stock (repuesto o material)'),
+    soloMira() ? null : h('p', { class: 'suave chico' }, 'Solo se controla el stock de lo que agregues acá. Mirá "💡 Sugeridos" para saber qué conviene tener. 🧰 = material.'),
     bajos.length ? [h('h2', null, '⚠️ Para reponer (' + bajos.length + ')'), bajos.map(s => tarjetaStock(s, recargar))] : null,
     h('h2', null, 'En stock (' + activos.length + ')'),
     activos.length ? activos.filter(s => !s.bajo).map(s => tarjetaStock(s, recargar)) : vacio('Todavía no hay repuestos en stock.'),
@@ -151,7 +155,8 @@ async function vistaStock(cont) {
 }
 
 function tarjetaStock(s, recargar) {
-  return h('button', { class: 'tarjeta tarjeta-tocable', onclick: () => accionesStock(s, recargar) },
+  const mira = soloMira();
+  return h(mira ? 'div' : 'button', { class: 'tarjeta' + (mira ? '' : ' tarjeta-tocable'), onclick: mira ? null : () => accionesStock(s, recargar) },
     h('div', { class: 'fila' }, h('span', { class: 'negrita crece' }, (esMaterial(s) ? '🧰 ' : '📦 ') + nombre(s)),
       h('span', { class: 'etiqueta ' + (s.activo !== 'SI' ? 'inactiva' : s.cantidad <= 0 ? 'prio-0' : s.bajo ? 'prio-1' : 'est-ok') }, 'Hay ' + cant(s))),
     h('div', { class: 'suave chico' }, 'Mínimo: ' + s.minimo + (s.ubicacion ? ' · 📍 ' + s.ubicacion : '')));
@@ -291,7 +296,7 @@ async function vistaCatalogo(cont) {
       h('div', { class: 'maquina-detalle' }, esMaterial(x) ? 'Material (no es de ninguna máquina · se edita en Más › Listas)' : 'Se usa en: ' + x.maquinas.join(', ')),
       h('div', { class: 'fila' },
         h('span', { class: 'suave chico crece' }, 'Pedido ' + x.veces_pedido + ' · usado ' + x.veces_usado + (x.veces_usado === 1 ? ' vez' : ' veces')),
-        x.en_stock === null ? h('button', { class: 'btn-link', onclick: () => editarStock(null, recargar, { repuesto: x.repuesto, medida: x.medida, clase: x.clase }) }, '+ Al stock') : null)))
+        x.en_stock === null && !soloMira() ? h('button', { class: 'btn-link', onclick: () => editarStock(null, recargar, { repuesto: x.repuesto, medida: x.medida, clase: x.clase }) }, '+ Al stock') : null)))
       : vacio('No hay repuestos ni materiales con ese nombre.'));
   };
   dibujar();
@@ -313,10 +318,10 @@ async function vistaSugeridos(cont) {
         x.en_stock !== null ? h('span', { class: 'etiqueta est-ok' }, '📦 hay ' + x.en_stock) : h('span', { class: 'etiqueta prio-1' }, 'Sin stock')),
       dato('Usado', x.veces + ' veces · ' + x.cantidad + ' u en 3 meses'),
       dato('Consumo por mes', String(x.consumo_mensual)),
-      dato('Gastado', x.gasto ? x.gasto_texto : '—'),
+      soloMira() ? null : dato('Gastado', x.gasto ? x.gasto_texto : '—'),
       dato('Sugerido', 'tener ' + x.sugerido + ', mínimo ' + x.minimo_sugerido),
       h('div', { class: 'suave chico' }, (esMaterial(x) ? 'Usado en: ' : 'En: ') + x.maquinas.join(', ')),
-      x.en_stock === null ? h('button', {
+      x.en_stock === null && !soloMira() ? h('button', {
         class: 'btn btn-secundario', style: { marginTop: '8px' },
         onclick: () => editarStock(null, recargar, { repuesto: x.repuesto, medida: x.medida, minimo: x.minimo_sugerido, clase: x.clase })
       }, '+ Empezar a stockearlo') : null))

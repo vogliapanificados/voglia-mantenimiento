@@ -18,3 +18,9 @@ const ES_LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 
 export const API_URL = ES_LOCAL ? '/api' : URL_PRODUCCION;
 export const MODO_PRUEBA = ES_LOCAL;
+
+// Notificaciones en el celular (Firebase Cloud Messaging, 05/12/2026).
+// Estos datos NO son secretos: identifican el proyecto de Firebase y Google los publica
+// en cualquier app web. Lo secreto (la cuenta de servicio que usa el backend para mandar)
+// está en Apps Script (menú Voglia › Configurar notificaciones). null = todavía sin configurar.
+export const FIREBASE = null;
