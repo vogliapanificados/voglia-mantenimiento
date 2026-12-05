@@ -42,33 +42,40 @@ async function achicar(archivo, { lado = LADO_MAXIMO, calidad = CALIDAD } = {}) 
  * Selector de fotos. Devuelve { elemento, fotos() } — fotos() da la lista de data URLs.
  * texto: lo que dice el botón.
  */
-export function selectorFotos({ maximo = 3, texto = '📷 Agregar foto', nitidez = null } = {}) {
+export function selectorFotos({ maximo = 3, texto = 'Fotos', nitidez = null } = {}) {
   const fotos = [];
   const miniaturas = h('div', { class: 'fotos' });
-  const entrada = h('input', {
-    type: 'file', accept: 'image/*', multiple: true, class: 'oculto',
-    onchange: async (ev) => {
-      const archivos = Array.from(ev.target.files || []);
-      ev.target.value = '';
-      for (const a of archivos) {
-        if (fotos.length >= maximo) { aviso('Máximo ' + maximo + ' fotos.', 'error'); break; }
-        try { fotos.push(await achicar(a, nitidez || undefined)); } catch (e) { aviso(e.message, 'error'); }
-      }
-      dibujar();
+  const alElegir = async (ev) => {
+    const archivos = Array.from(ev.target.files || []);
+    ev.target.value = '';
+    for (const a of archivos) {
+      if (fotos.length >= maximo) { aviso('Máximo ' + maximo + ' fotos.', 'error'); break; }
+      try { fotos.push(await achicar(a, nitidez || undefined)); } catch (e) { aviso(e.message, 'error'); }
     }
-  });
-  const boton = h('button', { class: 'btn btn-secundario', type: 'button', onclick: () => entrada.click() }, texto);
+    dibujar();
+  };
+  // Dos entradas separadas: en Android, una sola entrada con "multiple" no ofrece la cámara.
+  // - cámara: capture="environment" abre directo la cámara de atrás
+  // - galería: permite elegir varias fotos guardadas
+  const camara = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'oculto', onchange: alElegir });
+  const galeria = h('input', { type: 'file', accept: 'image/*', multiple: maximo > 1, class: 'oculto', onchange: alElegir });
+  const titulo = h('p', { class: 'suave chico' });
+  const botones = h('div', { class: 'fila-botones' },
+    h('button', { class: 'btn btn-secundario', type: 'button', onclick: () => camara.click() }, '📷 Sacar foto'),
+    h('button', { class: 'btn btn-secundario', type: 'button', onclick: () => galeria.click() }, '🖼️ Galería'));
 
   function dibujar() {
     poner(miniaturas, fotos.map((f, i) => h('div', { class: 'foto' },
       h('img', { src: f, alt: 'Foto ' + (i + 1) }),
       h('button', { class: 'foto-quitar', type: 'button', 'aria-label': 'Quitar foto', onclick: () => { fotos.splice(i, 1); dibujar(); } }, '✕'))));
-    boton.classList.toggle('oculto', fotos.length >= maximo);
-    poner(boton, fotos.length ? '📷 Agregar otra foto (' + fotos.length + '/' + maximo + ')' : texto);
+    const lleno = fotos.length >= maximo;
+    botones.classList.toggle('oculto', lleno);
+    titulo.classList.toggle('oculto', lleno);
+    poner(titulo, fotos.length ? 'Agregar otra foto (' + fotos.length + '/' + maximo + ')' : texto);
   }
   dibujar();
 
-  return { elemento: h('div', null, miniaturas, boton, entrada), fotos: () => fotos.slice() };
+  return { elemento: h('div', null, miniaturas, titulo, botones, camara, galeria), fotos: () => fotos.slice() };
 }
 
 // ---------- Fotos guardadas ----------

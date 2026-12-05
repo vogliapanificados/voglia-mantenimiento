@@ -72,7 +72,7 @@ export async function pantallaCierre(cont, [idMaquina]) {
   if (d.maquina.sector === 'Externas') { ir('cierre-externa/' + idMaquina); return; }
   ponerTitulo('Cerrar · ' + d.maquina.nombre);
   const causa = campoCausa(datos.causas || []);
-  const selector = selectorFotos({ texto: '📷 Foto del trabajo terminado (opcional)' });
+  const selector = selectorFotos({ texto: 'Fotos del trabajo terminado (opcionales)' });
   const usados = editorUsados([d.incidente.pedidos || [], d.catalogo], datos.stock);
   const trabajo = h('textarea', { placeholder: 'Qué hiciste: qué se cambió, qué se ajustó, qué se revisó…', maxlength: 2000 });
 
@@ -117,7 +117,7 @@ export async function pantallaCierreExterna(cont, [idMaquina]) {
   const [d, datos] = await Promise.all([traerEnReparacion(idMaquina), datosAlDia()]);
   ponerTitulo('Visita del service · ' + d.maquina.nombre);
   const causa = campoCausa(datos.causas || []);
-  const selector = selectorFotos({ texto: '📷 Foto del trabajo (opcional)' });
+  const selector = selectorFotos({ texto: 'Fotos del trabajo (opcionales)' });
 
   const service = h('select', null,
     h('option', { value: '' }, 'Elegí el service…'),

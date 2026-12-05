@@ -31,7 +31,7 @@ export async function pantallaFalla(cont, [idMaquina]) {
   const cajaTipos = h('div', { class: 'opciones dos' });
   const textoTipo = h('input', { type: 'text', maxlength: 60, placeholder: 'Escribí qué falla es (ej. Se quemó un fusible)', oninput: (ev) => { tipoFalla = ev.target.value.trim(); } });
   const cajaPrioridad = h('div', { class: 'opciones' });
-  const selector = selectorFotos({ texto: '📷 Sacar o agregar foto (opcional)' });
+  const selector = selectorFotos({ texto: 'Fotos (opcionales, hasta 3)' });
   const descripcion = h('textarea', { placeholder: 'Contá qué pasa: qué hace la máquina, desde cuándo, qué se probó…', maxlength: 2000 });
 
   const dibujarCategorias = () => poner(cajaCategorias, categorias.map(c =>

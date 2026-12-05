@@ -195,7 +195,7 @@ function agregarFotoMaquina(m, alGuardar) {
     h('button', { class: 'opcion' + (t === tipo ? ' elegida' : ''), type: 'button', onclick: () => { tipo = t; dibujarTipos(); } }, t)));
   dibujarTipos();
   const nota = h('input', { type: 'text', maxlength: 80, placeholder: 'Nota (opcional): ej. Motor 2, motor de la cuchilla' });
-  const selector = selectorFotos({ maximo: 1, texto: '📷 Sacar o elegir la foto', nitidez: NITIDA });
+  const selector = selectorFotos({ maximo: 1, texto: 'La foto', nitidez: NITIDA });
   abrirModal(cerrar => [
     h('h2', null, 'Foto de ' + m.nombre),
     h('p', { class: 'suave chico' }, '¿Qué es?'),

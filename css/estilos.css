@@ -234,7 +234,7 @@ textarea { min-height: 110px; resize: vertical; }
 /* ---------- Avisos (toast) y modal ---------- */
 .avisos {
   position: fixed; left: 12px; right: 12px; bottom: calc(var(--alto-menu) + 16px + env(safe-area-inset-bottom));
-  z-index: 30; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none;
+  z-index: 50; /* por encima de las ventanas (modal = 40), si no los errores quedan tapados */ display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none;
 }
 .aviso {
   max-width: 560px; width: 100%; background: #111827; color: #fff; padding: 14px 16px; border-radius: 12px;

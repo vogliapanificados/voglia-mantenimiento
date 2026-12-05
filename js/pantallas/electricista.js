@@ -57,7 +57,7 @@ export async function pantallaTrabajoElectrico(cont, [donde]) {
       ev.target.value = isNaN(n) ? '' : n.toLocaleString('es-AR', { maximumFractionDigits: 2 });
     }
   });
-  const fotos = selectorFotos({ texto: '📷 Sacar o agregar foto (opcional)' });
+  const fotos = selectorFotos({ texto: 'Fotos (opcionales, hasta 3)' });
 
   async function enviar(boton) {
     if (enLugar && !sector) return aviso('Elegí en qué sector fue el trabajo.', 'error');
