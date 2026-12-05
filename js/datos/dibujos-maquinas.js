@@ -79,6 +79,10 @@ const DIBUJOS = [
     el('rect', { x: -34, y: -48, width: 68, height: 96, rx: 10, fill: c }),
     el('path', { d: 'M 0 32 V -30 M -16 -14 L 0 -30 L 16 -14', ...B })
   ] },
+  { palabras: ['pebetera', 'armadora', 'formadora'], nombre: 'Pebetera (pebete alargado)', dibujo: (c) => [
+    el('rect', { x: -48, y: -40, width: 96, height: 80, rx: 10, fill: c }),
+    el('rect', { x: -32, y: -12, width: 64, height: 24, rx: 12, ...BF })
+  ] },
   { palabras: ['trinchadora', 'trinchar'], nombre: 'Trinchadora (dientes)', dibujo: (c) => [
     el('rect', { x: -46, y: -40, width: 92, height: 80, rx: 10, fill: c }),
     el('path', { d: 'M -32 -12 L -21 12 L -10 -12 L 0 12 L 10 -12 L 21 12 L 32 -12', ...B })

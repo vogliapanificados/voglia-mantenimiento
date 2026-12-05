@@ -62,7 +62,7 @@ const etiquetaCorta = (m) => m.tipo + ' ' + m.numero;
 // Tamaños en unidades del plano (el plano completo mide PLANO.ancho × PLANO.alto)
 const TAM_GENERAL = 30; // dibujito en "Toda la planta"
 const TAM_SECTOR = 36;  // dibujito dentro de un sector
-const LETRA = 14;       // letra de los nombres dentro de un sector
+const LETRA = 13;       // letra de los nombres dentro de un sector
 
 /** Las máquinas de una línea comparten el Modelo "Línea …" (ej. "Línea Ambro"). */
 function claveLinea(m) {
