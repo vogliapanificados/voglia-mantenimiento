@@ -279,6 +279,8 @@ textarea { min-height: 110px; resize: vertical; }
   padding: 6px; margin-bottom: 10px; overflow: hidden;
 }
 .plano-svg { display: block; width: 100%; height: auto; }
+/* Lo que queda fuera del sector elegido: del color de la caja (no se ve) */
+.plano-svg .fuera-de-sala { fill: var(--tarjeta, #fff); }
 .plano-caja.zoom { position: relative; }
 .plano-caja.zoom .plano-svg { max-height: 66vh; }
 .zoom-barra { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -2px 0 10px; }

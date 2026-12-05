@@ -1,7 +1,7 @@
 /**
  * Planta: el plano de la fábrica con las máquinas como puntos de color.
  *  - Solapas: Toda la planta · un sector por sala · Externas (lista, sin plano).
- *  - Tocar una sala en la vista general → zoom a ese sector (el resto atenuado).
+ *  - Tocar una sala en la vista general → zoom a ese sector (se ve solo esa sala).
  *  - Tocar un punto → ficha de la máquina.
  *  - Modo "Ubicar máquinas" (solo admin, dentro de un sector): arrastrar los
  *    puntos o elegir una máquina y tocar en el plano dónde está.
@@ -259,19 +259,23 @@ export async function pantallaPlanta(cont) {
     svg.querySelectorAll('metadata, title').forEach(n => n.remove());
     svg.removeAttribute('width');
     svg.removeAttribute('height');
-    // En el plano grande la sala se ensancha a la forma de la pantalla (se ven las vecinas atenuadas)
-    const aspecto = planoGrande ? Math.max(0.75, window.innerWidth / Math.max(200, window.innerHeight - 110)) : 0.75;
-    const vb = sala ? viewBoxVista(sala, aspecto) : [0, 0, PLANO.ancho, PLANO.alto];
+    // Un sector se ve SOLO (pedido de Juan, 05/12/2026): el recorte es exactamente esa sala
+    // (con un margen chico) y lo que sobra de pantalla queda en blanco; la planta entera
+    // se ve únicamente en "Toda la planta".
+    const vb = sala ? viewBoxVista(sala, 0) : [0, 0, PLANO.ancho, PLANO.alto];
     svg.setAttribute('viewBox', vb.join(' '));
     svg.setAttribute('class', 'plano-svg' + (ubicando ? ' ubicando' : ''));
     svg.setAttribute('aria-label', sala ? 'Plano del sector ' + sector.sector : 'Plano de la planta');
 
-    // Sala elegida: atenuar el resto del plano
+    // Sala elegida: tapar todo lo de afuera (las salas vecinas no se ven). El tapado va
+    // mucho más allá del dibujo porque, si la pantalla es más ancha que la sala, el SVG
+    // muestra también lo que queda a los costados del recorte.
     if (sala) {
       const r = rectSala(sala);
+      const M = 10000;
       svg.appendChild(s('path', {
-        d: `M0 0H${PLANO.ancho}V${PLANO.alto}H0Z M${r.x} ${r.y}h${r.w}v${r.h}h${-r.w}Z`,
-        'fill-rule': 'evenodd', fill: '#f3f4f6', 'fill-opacity': '0.78', 'pointer-events': 'none'
+        d: `M${-M} ${-M}H${PLANO.ancho + M}V${PLANO.alto + M}H${-M}Z M${r.x} ${r.y}h${r.w}v${r.h}h${-r.w}Z`,
+        'fill-rule': 'evenodd', class: 'fuera-de-sala', 'pointer-events': 'none'
       }));
     } else {
       // Vista general: tocar una sala hace zoom a ese sector
