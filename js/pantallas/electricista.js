@@ -48,7 +48,7 @@ export async function pantallaTrabajoElectrico(cont, [donde]) {
   const lugar = h('input', { type: 'text', maxlength: 120, placeholder: 'Lugar (ej. Tablero general, Luces del pasillo)' });
 
   const descripcion = h('textarea', { placeholder: 'Qué hiciste: qué se cambió, qué se reparó, qué se instaló…', maxlength: 2000 });
-  const usados = editorUsados([m ? ((datos.catalogo || {})[m.id_maquina] || []) : []], datos.stock || []);
+  const usados = editorUsados([m ? ((datos.catalogo || {})[m.id_maquina] || []) : []], datos.stock || [], datos.materiales || []);
   const valor = h('input', {
     type: 'text', inputmode: 'numeric', placeholder: '$ 0', autocomplete: 'off',
     style: { fontSize: '26px', fontWeight: '700', textAlign: 'center' },
@@ -131,6 +131,7 @@ export function inicioElectricista(d) {
   return [
     h('button', { class: 'btn btn-grande btn-verde', onclick: () => ir('trabajo-electrico') }, '⚡ Cargar un trabajo'),
     h('button', { class: 'btn btn-grande btn-rojo', onclick: () => ir('reportar') }, '⚠️ Reportar una falla'),
+    h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-materiales') }, '🧰 Pedir materiales'),
     h('h2', null, 'Ahora en la planta'),
     ahora.length ? ahora.map(m => h('button', { class: 'tarjeta tarjeta-tocable maquina ' + claseEstado(m.estado), onclick: () => ir('trabajo-electrico/' + m.id_maquina) },
       h('div', { class: 'fila' },

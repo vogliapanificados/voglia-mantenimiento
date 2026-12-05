@@ -33,6 +33,7 @@ export const ACCIONES_COLA = {
   cargarFalla: (d) => '⚠️ Falla · ' + nombreMaquina(d.id_maquina),
   iniciarReparacion: (d) => '🔧 Empezar reparación · ' + nombreMaquina(d.id_maquina),
   pedirRepuestos: (d) => '🛒 Pedido de repuestos · ' + nombreMaquina(d.id_maquina),
+  pedirMateriales: (d) => '🧰 Pedido de materiales · ' + ((d.items || []).length === 1 ? '1 ítem' : (d.items || []).length + ' ítems'),
   cerrarReparacion: (d) => '✅ Cerrar reparación · ' + nombreMaquina(d.id_maquina),
   pedirTrabajo: (d) => '🛠️ Pedido de trabajo' + (d.id_maquina ? ' · ' + nombreMaquina(d.id_maquina) : d.lugar ? ' · ' + d.lugar : ''),
   empezarTrabajo: () => '🛠️ Empezar trabajo',

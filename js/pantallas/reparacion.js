@@ -3,6 +3,7 @@
  *  - Pedir repuestos (del catálogo de la máquina o uno nuevo, todas las veces que haga falta)
  *  - Cerrar la reparación (trabajo realizado, causa, repuestos usados y fotos)
  *  - Externas: registrar la visita del service y cerrar (solo admin)
+ *  - Pedir materiales sin máquina (mecánico, electricista, admin; 05/12/2026)
  */
 import { h, poner, aviso, conBoton, confirmar } from '../ui.js';
 import { llamar, cargar } from '../api.js';
@@ -27,7 +28,7 @@ async function traerEnReparacion(idMaquina) {
 export async function pantallaPedido(cont, [idMaquina]) {
   const [d, datos] = await Promise.all([traerEnReparacion(idMaquina), datosAlDia()]);
   ponerTitulo('Pedir repuestos · ' + d.maquina.nombre);
-  const form = formularioPedido({ catalogo: d.catalogo, conMaquina: true, stock: datos.stock });
+  const form = formularioPedido({ catalogo: d.catalogo, conMaquina: true, stock: datos.stock, materiales: datos.materiales || [] });
 
   async function enviar(boton) {
     const items = await form.confirmarEnvio();
@@ -45,6 +46,31 @@ export async function pantallaPedido(cont, [idMaquina]) {
     h('div', { class: 'separador' }),
     h('button', { class: 'btn', onclick: (ev) => enviar(ev.currentTarget) }, '🛒 Enviar pedido'),
     h('button', { class: 'btn btn-secundario', onclick: () => ir('maquina/' + idMaquina) }, 'Cancelar'));
+}
+
+// ============================================================
+//  Pedir materiales (sin reparación ni trabajo: "se terminan los electrodos")
+// ============================================================
+
+export async function pantallaPedirMateriales(cont) {
+  const datos = await datosAlDia();
+  const form = formularioPedido({ conMaquina: false, stock: datos.stock || [], materiales: datos.materiales || [], soloMateriales: true });
+
+  async function enviar(boton) {
+    const items = await form.confirmarEnvio();
+    if (!items) return;
+    await conBoton(boton, async () => {
+      const r = await cargar('pedirMateriales', { items });
+      aviso(r.mensaje || 'Pedido enviado.', 'ok', 5);
+      ir('inicio');
+    });
+  }
+
+  poner(cont,
+    form.elementos,
+    h('div', { class: 'separador' }),
+    h('button', { class: 'btn', onclick: (ev) => enviar(ev.currentTarget) }, '🛒 Enviar pedido'),
+    h('button', { class: 'btn btn-secundario', onclick: () => ir('inicio') }, 'Cancelar'));
 }
 
 // ============================================================
@@ -73,7 +99,7 @@ export async function pantallaCierre(cont, [idMaquina]) {
   ponerTitulo('Cerrar · ' + d.maquina.nombre);
   const causa = campoCausa(datos.causas || []);
   const selector = selectorFotos({ texto: 'Fotos del trabajo terminado (opcionales)' });
-  const usados = editorUsados([d.incidente.pedidos || [], d.catalogo], datos.stock);
+  const usados = editorUsados([d.incidente.pedidos || [], d.catalogo], datos.stock, datos.materiales || []);
   const trabajo = h('textarea', { placeholder: 'Qué problema encontraste y qué hiciste. Ej: rodamiento roto, se cambió el rodamiento y se ajustó la cadena.', maxlength: 2000 });
 
   async function enviar(boton) {

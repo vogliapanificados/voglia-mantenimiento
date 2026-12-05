@@ -263,10 +263,10 @@ export function tarjetaIncidente(inc) {
     ] : null,
 
     Object.keys(pedidos).length ? [
-      h('h3', null, 'Repuestos pedidos'),
+      h('h3', null, 'Pedidos (repuestos y materiales)'),
       h('ul', { class: 'lista' }, Object.values(pedidos).map(items => h('li', null,
         h('div', { class: 'suave chico' }, items[0].pedido_por + ' · ' + fechaHora(items[0].fecha)),
-        items.map(p => h('div', null, '• ' + p.cantidad + ' × ' + p.repuesto + (p.medida ? ' (' + p.medida + ')' : '') + (p.detalle ? ' — ' + p.detalle : ''))))))
+        items.map(p => h('div', null, '• ' + (p.clase === 'Material' ? '🧰 ' : '') + p.cantidad + ' × ' + p.repuesto + (p.medida ? ' (' + p.medida + ')' : '') + (p.detalle ? ' — ' + p.detalle : ''))))))
     ] : null);
 }
 

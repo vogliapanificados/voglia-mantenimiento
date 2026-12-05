@@ -74,7 +74,7 @@ function aplicarOps(ops, estadoBase, incBase) {
       Object.assign(inc, { estado: 'En reparación', inicio_reparacion: op.momento, mecanico: op.quien, _pendiente: true });
     } else if (op.tipo === 'pedido' && inc) {
       if ((inc.pedidos || []).some(p => mismaHora(p.fecha, op.momento))) return; // ya figura
-      inc.pedidos = (inc.pedidos || []).concat(op.items.map(x => ({ repuesto: x.repuesto, cantidad: x.cantidad, medida: x.medida, detalle: x.detalle, pedido_por: op.quien, fecha: op.momento, _pendiente: true })));
+      inc.pedidos = (inc.pedidos || []).concat(op.items.map(x => ({ repuesto: x.repuesto, cantidad: x.cantidad, medida: x.medida, detalle: x.detalle, clase: x.clase, pedido_por: op.quien, fecha: op.momento, _pendiente: true })));
     } else if (op.tipo === 'cerrar' && inc) {
       est = 'Funcionando normalmente';
       inc = null;

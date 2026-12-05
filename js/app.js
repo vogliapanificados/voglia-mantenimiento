@@ -26,7 +26,7 @@ import { pantallaRegistro } from './pantallas/registro.js';
 import { pantallaMaquinas, pantallaMaquina } from './pantallas/maquinas.js';
 import { pantallaPlanta } from './pantallas/planta.js';
 import { pantallaFalla } from './pantallas/falla.js';
-import { pantallaPedido, pantallaCierre, pantallaCierreExterna } from './pantallas/reparacion.js';
+import { pantallaPedido, pantallaCierre, pantallaCierreExterna, pantallaPedirMateriales } from './pantallas/reparacion.js';
 import { pantallaHistorial } from './pantallas/historial.js';
 import { pantallaCobros } from './pantallas/cobros.js';
 import { pantallaCuenta } from './pantallas/cuenta.js';
@@ -63,6 +63,7 @@ const RUTAS = [
   { patron: /^historial\/([\w-]+)$/, titulo: 'Historial', fn: pantallaHistorial, roles: CON_ELEC, menu: 'planta', volver: 'atras' },
   { patron: /^falla\/([\w-]+)$/, titulo: 'Cargar falla', fn: pantallaFalla, roles: CON_ELEC, menu: 'inicio', volver: 'atras', form: true },
   { patron: /^pedido\/([\w-]+)$/, titulo: 'Pedir repuestos', fn: pantallaPedido, roles: ADMIN_MEC, menu: 'inicio', volver: 'atras', form: true },
+  { patron: /^pedir-materiales$/, titulo: 'Pedir materiales', fn: pantallaPedirMateriales, roles: ['admin', 'mecanico', 'electricista'], menu: 'inicio', volver: 'atras', form: true },
   { patron: /^cierre\/([\w-]+)$/, titulo: 'Cerrar reparación', fn: pantallaCierre, roles: ADMIN_MEC, menu: 'inicio', volver: 'atras', form: true },
   { patron: /^cierre-externa\/([\w-]+)$/, titulo: 'Visita del service', fn: pantallaCierreExterna, roles: ADMIN, menu: 'inicio', volver: 'atras', form: true },
 

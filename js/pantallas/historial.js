@@ -47,14 +47,14 @@ function tarjeta(inc) {
     inc.trabajo_realizado ? [h('h3', null, 'Trabajo realizado'), h('p', null, inc.trabajo_realizado), galeriaFotos(inc.fotos_cierre)] : null,
     inc.causa ? [h('h3', null, 'Causa'), h('p', null, inc.causa + (inc.causa_detalle ? ' — ' + inc.causa_detalle : ''))] : null,
 
-    inc.pedidos.length ? [h('h3', null, 'Repuestos pedidos'),
+    inc.pedidos.length ? [h('h3', null, 'Pedidos (repuestos y materiales)'),
       h('ul', { class: 'lista' }, inc.pedidos.map(p => h('li', null,
-        p.cantidad + ' × ' + p.repuesto + (p.medida ? ' (' + p.medida + ')' : '') + (p.detalle ? ' — ' + p.detalle : ''),
+        (p.clase === 'Material' ? '🧰 ' : '') + p.cantidad + ' × ' + p.repuesto + (p.medida ? ' (' + p.medida + ')' : '') + (p.detalle ? ' — ' + p.detalle : ''),
         h('div', { class: 'suave chico' }, p.pedido_por + ' · ' + fechaHora(p.fecha)))))] : null,
 
-    inc.usados.length ? [h('h3', null, 'Repuestos usados'),
+    inc.usados.length ? [h('h3', null, 'Repuestos y materiales usados'),
       h('ul', { class: 'lista' }, inc.usados.map(u => h('li', null,
-        u.cantidad + ' × ' + u.repuesto + (u.detalle ? ' — ' + u.detalle : ''))))] : null);
+        (u.clase === 'Material' ? '🧰 ' : '') + u.cantidad + ' × ' + u.repuesto + (u.detalle ? ' — ' + u.detalle : ''))))] : null);
 
   const caja = h('div', { class: 'tarjeta tarjeta-tocable', role: 'button', onclick: () => {
     if (!cuerpo) { cuerpo = armarCuerpo(); caja.appendChild(cuerpo); } else cuerpo.classList.toggle('oculto');

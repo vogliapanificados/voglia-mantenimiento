@@ -186,6 +186,9 @@ textarea { min-height: 110px; resize: vertical; }
 .item-repuesto.elegido { border-color: var(--acento); }
 .item-repuesto .campos { display: grid; grid-template-columns: 90px 1fr; gap: 8px; margin-top: 8px; }
 .item-repuesto .campos .ancho { grid-column: 1 / -1; }
+.item-repuesto.material { border-color: #b45309; background: #fffbeb; }
+.clase-item { margin: 8px 0 0; }
+.clase-item .opcion { padding: 8px; font-size: 15px; }
 .item-repuesto input { padding: 10px; font-size: 16px; }
 
 /* Números grandes del tablero */
@@ -295,6 +298,29 @@ textarea { min-height: 110px; resize: vertical; }
 .plano-svg .pulso-rapido { animation-duration: .7s; }
 @keyframes pulso { 0% { opacity: .9; transform: scale(.7); } 100% { opacity: 0; transform: scale(1.5); } }
 .leyenda { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--texto-suave); margin: 2px 0 8px; }
+
+/* Plano grande: botón "⛶ Ver grande" y vista a pantalla completa (05/12/2026) */
+.plano-arriba { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plano-arriba .leyenda { flex: 1; }
+.btn-ver-grande {
+  flex: none; border: 2px solid var(--primario); background: var(--primario); color: #fff; border-radius: 10px;
+  padding: 8px 12px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; margin-bottom: 8px;
+}
+body.con-plano-grande { overflow: hidden; }
+.plano-grande {
+  position: fixed; inset: 0; z-index: 30; background: var(--fondo); display: flex; flex-direction: column;
+  padding: calc(4px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));
+}
+.plano-grande-barra { display: flex; align-items: center; gap: 8px; }
+.plano-grande-barra .filtros { flex: 1; margin-bottom: 0; padding-bottom: 2px; }
+.plano-grande-barra .filtro { padding: 6px 12px; font-size: 14px; }
+.plano-grande .leyenda { margin: 4px 2px; font-size: 13px; }
+.plano-grande-cuerpo { position: relative; flex: 1; min-height: 0; }
+.plano-caja.zoom.grande { height: 100%; margin: 0; padding: 2px; }
+.plano-caja.zoom.grande .plano-svg { width: 100%; height: 100%; max-height: none; }
+.zoom-botones.flotantes { position: absolute; right: 8px; bottom: 8px; }
+.girar-celular { display: none; margin: 6px 0 0; text-align: center; font-weight: 600; color: var(--texto-suave); }
+@media (orientation: portrait) { .plano-grande .girar-celular { display: block; } }
 
 /* ---------- Fotos ---------- */
 .fotos { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }

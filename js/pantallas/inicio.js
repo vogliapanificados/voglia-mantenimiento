@@ -103,7 +103,8 @@ function inicioMecanico(d, recargar) {
     // Lo que más usa, arriba y grande (Ariel: simple y rápido)
     h('div', { class: 'fila-botones' },
       h('button', { class: 'btn btn-rojo', onclick: () => ir('reportar') }, '⚠️ Cargar falla'),
-      h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-trabajo') }, '📝 Anotar trabajo')),
+      h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-trabajo') }, '📝 Anotar trabajo'),
+      h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-materiales') }, '🧰 Pedir materiales')),
     h('p', { class: 'resumen-tareas' },
       plural(t.resumen.en_curso, 'en curso', 'en curso') + ' · ' + plural(t.resumen.fallas, 'falla', 'fallas') + ' · ' +
       plural(t.resumen.trabajos, 'trabajo', 'trabajos') + ' · ' + plural(t.resumen.preventivos || 0, 'preventivo', 'preventivos')),

@@ -26,6 +26,55 @@ const COLOR = {
 
 let textoSvg = null; // el plano se descarga una sola vez
 
+// ---------- Plano en pantalla completa ("⛶ Ver grande", 05/12/2026) ----------
+// El plano ocupa toda la pantalla (en Android se pone horizontal solo; en iPhone
+// se gira el celular). Queda guardado acá para que, si la pantalla se redibuja
+// sola (datos nuevos por detrás), siga grande.
+let planoGrande = false;
+let redibujarPlanta = null; // dibujar() de la pantalla de Planta que está abierta
+
+/** Sale de la pantalla completa del sistema y suelta la orientación. */
+function soltarPantallaCompleta() {
+  document.body.classList.remove('con-plano-grande');
+  try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* nada */ }
+  try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) { /* nada */ }
+}
+
+/** Cierra el plano grande (botón ✕, botón Atrás del celular o salida de pantalla completa). */
+function cerrarGrande() {
+  if (!planoGrande) return;
+  planoGrande = false;
+  soltarPantallaCompleta();
+  if (redibujarPlanta) redibujarPlanta();
+}
+
+// Botón "Atrás" del celular con el plano grande: cierra el plano y no sale de Planta
+window.addEventListener('popstate', () => {
+  if (planoGrande && !(history.state && history.state.planoGrande)) cerrarGrande();
+});
+// Si se sale de la pantalla completa del sistema (gesto o Esc), se cierra el plano grande
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && planoGrande) volverDeGrande();
+});
+// Ir a otra pantalla (ej. tocar una máquina) cierra el plano grande
+window.addEventListener('hashchange', () => {
+  if (planoGrande) { planoGrande = false; soltarPantallaCompleta(); }
+});
+
+// Al girar el celular se vuelve a armar el plano grande con la forma nueva de la pantalla
+let esperaGiro = null;
+window.addEventListener('resize', () => {
+  if (!planoGrande || !redibujarPlanta) return;
+  clearTimeout(esperaGiro);
+  esperaGiro = setTimeout(redibujarPlanta, 200);
+});
+
+/** Cierra el plano grande sacando la entrada que se agregó al historial. */
+function volverDeGrande() {
+  if (history.state && history.state.planoGrande) history.back(); // dispara popstate → cerrarGrande
+  else cerrarGrande();
+}
+
 async function traerPlano() {
   if (!textoSvg) {
     const r = await fetch(PLANO.archivo);
@@ -169,6 +218,16 @@ export async function pantallaPlanta(cont) {
   }
 
   function dibujar() {
+    // Plano grande: tapa toda la pantalla (sin Externas ni "Lista", que no son plano)
+    if (planoGrande && vista !== EXTERNAS) {
+      ubicando = false;
+      document.body.classList.add('con-plano-grande');
+      const sector = vista === TODA ? null : conSala.find(x => x.sector === vista);
+      poner(solapas);
+      poner(caja, vistaPlano(sector));
+      return;
+    }
+    if (planoGrande) cerrarGrande();
     poner(solapas, vistas.map(v => h('button', { class: 'filtro' + (v === vista ? ' elegido' : ''), onclick: () => cambiarVista(v) },
       v === EXTERNAS ? '🧰 ' + v : v)),
       h('button', { class: 'filtro', onclick: () => ir('maquinas') }, '📋 Lista'));
@@ -200,7 +259,9 @@ export async function pantallaPlanta(cont) {
     svg.querySelectorAll('metadata, title').forEach(n => n.remove());
     svg.removeAttribute('width');
     svg.removeAttribute('height');
-    const vb = sala ? viewBoxVista(sala, 0.75) : [0, 0, PLANO.ancho, PLANO.alto];
+    // En el plano grande la sala se ensancha a la forma de la pantalla (se ven las vecinas atenuadas)
+    const aspecto = planoGrande ? Math.max(0.75, window.innerWidth / Math.max(200, window.innerHeight - 110)) : 0.75;
+    const vb = sala ? viewBoxVista(sala, aspecto) : [0, 0, PLANO.ancho, PLANO.alto];
     svg.setAttribute('viewBox', vb.join(' '));
     svg.setAttribute('class', 'plano-svg' + (ubicando ? ' ubicando' : ''));
     svg.setAttribute('aria-label', sala ? 'Plano del sector ' + sector.sector : 'Plano de la planta');
@@ -243,9 +304,12 @@ export async function pantallaPlanta(cont) {
       return (n || e !== 'En mantenimiento') ? h('span', null, iconoEstado(e) + ' ' + n + ' ' + (e === 'Funcionando normalmente' ? 'funcionando' : e.toLowerCase())) : null;
     }));
 
+    if (planoGrande) return vistaGrande(svg, vb, sala, resumen);
+
     const conProblemas = delaVista.filter(m => m.estado !== 'Funcionando normalmente');
     const partes = [
-      resumen,
+      h('div', { class: 'plano-arriba' }, resumen,
+        h('button', { class: 'btn-ver-grande', type: 'button', onclick: abrirGrande }, '⛶ Ver grande')),
       sala ? cajaConZoom(svg, vb, sala) : h('div', { class: 'plano-caja' }, svg),
       !sala && ubicadas.length < delaVista.length
         ? h('p', { class: 'suave chico' }, (delaVista.length - ubicadas.length) + ' máquina(s) todavía sin ubicar en el plano.' +
@@ -266,13 +330,40 @@ export async function pantallaPlanta(cont) {
     return partes;
   }
 
+  // ---------- Plano grande (pantalla completa) ----------
+  async function abrirGrande() {
+    planoGrande = true;
+    acercamiento = null;
+    history.pushState({ planoGrande: true }, '');
+    dibujar();
+    // Pantalla completa y horizontal (Android). En iPhone no existe: se gira el celular.
+    try {
+      const raiz = document.documentElement;
+      if (raiz.requestFullscreen && !document.fullscreenElement) await raiz.requestFullscreen({ navigationUI: 'hide' });
+    } catch (e) { /* no se pudo: sigue igual, tapando la app */ }
+    try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) { /* iPhone o compu */ }
+  }
+
+  function vistaGrande(svg, vb, sala, resumen) {
+    const pestañas = vistas.filter(v => v !== EXTERNAS).map(v =>
+      h('button', { class: 'filtro' + (v === vista ? ' elegido' : ''), onclick: () => { vista = v; localStorage.setItem(CLAVE_VISTA, v); acercamiento = null; dibujar(); } }, v));
+    const [plano, botones] = cajaConZoom(svg, vb, sala, true);
+    return h('div', { class: 'plano-grande' },
+      h('div', { class: 'plano-grande-barra' },
+        h('button', { class: 'zoom-boton', type: 'button', 'aria-label': 'Cerrar el plano grande', onclick: volverDeGrande }, '✕'),
+        h('div', { class: 'filtros' }, pestañas)),
+      resumen,
+      h('div', { class: 'plano-grande-cuerpo' }, plano, botones),
+      h('p', { class: 'girar-celular' }, '🔄 Girá el celular para verlo más grande'));
+  }
+
   // ---------- Ampliar y mover el plano de un sector ----------
   /**
    * El plano del sector se puede ampliar (hasta 5 veces) con dos dedos, con la rueda
    * del mouse o con los botones ＋ / －, y moverlo con un dedo cuando está ampliado.
    * Cambia el viewBox del SVG (todo sigue vectorial y nítido).
    */
-  function cajaConZoom(svg, base, sala) {
+  function cajaConZoom(svg, base, sala, grande) {
     if (!acercamiento || acercamiento.sala !== sala) {
       acercamiento = { sala, z: 1, cx: base[0] + base[2] / 2, cy: base[1] + base[3] / 2 };
     }
@@ -370,6 +461,10 @@ export async function pantallaPlanta(cont) {
     const botonMenos = h('button', { type: 'button', class: 'zoom-boton', 'aria-label': 'Achicar', onclick: () => ampliarCentro(1 / 1.5) }, '－');
     const botonVolver = h('button', { type: 'button', class: 'zoom-boton', 'aria-label': 'Ver la sala entera', onclick: () => { v.z = 1; aplicar(); } }, '⤢');
     aplicar();
+    if (grande) {
+      // Plano grande: los botones flotan sobre el plano
+      return [h('div', { class: 'plano-caja zoom grande' }, svg), h('div', { class: 'zoom-botones flotantes' }, botonMenos, botonMas, botonVolver)];
+    }
     return [
       h('div', { class: 'plano-caja zoom' }, svg),
       h('div', { class: 'zoom-barra' },
@@ -416,7 +511,16 @@ export async function pantallaPlanta(cont) {
       g.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (ubicando) { elegida = m.id_maquina; dibujar(); return; }
-        ir((es('electricista') ? 'trabajo-electrico/' : 'maquina/') + m.id_maquina);
+        const ruta = (es('electricista') ? 'trabajo-electrico/' : 'maquina/') + m.id_maquina;
+        // Desde el plano grande: la ficha reemplaza la entrada del plano grande en el
+        // historial, así "Atrás" vuelve directo a Planta
+        if (planoGrande && history.state && history.state.planoGrande) {
+          planoGrande = false;
+          soltarPantallaCompleta();
+          location.replace('#/' + ruta);
+          return;
+        }
+        ir(ruta);
       });
       if (ubicando) habilitarArrastre(g, m, svg, sala);
     };
@@ -569,6 +673,7 @@ export async function pantallaPlanta(cont) {
     } catch (e) { avisoError(e); }
   }
 
+  redibujarPlanta = () => { if (cont.isConnected) dibujar(); };
   dibujar();
   poner(cont, solapas, caja);
 }

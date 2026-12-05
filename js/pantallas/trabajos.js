@@ -178,11 +178,11 @@ export async function pantallaTrabajo(cont, [idTrabajo]) {
       t.tiempo_texto ? dato('Tiempo', t.tiempo_texto) : null,
       t.cancelado_por ? dato('Cancelado por', t.cancelado_por + (t.motivo_cancelacion ? ' · ' + t.motivo_cancelacion : '')) : null),
     t.trabajo_realizado ? [h('h2', null, 'Qué se hizo'), h('div', { class: 'tarjeta' }, t.trabajo_realizado)] : null,
-    t.pedidos.length ? [h('h2', null, 'Repuestos pedidos'), h('div', { class: 'tarjeta' }, h('ul', { class: 'lista' }, t.pedidos.map(p =>
-      h('li', null, p.cantidad + ' × ' + nombreConMedida(p) + (p.detalle ? ' — ' + p.detalle : ''),
+    t.pedidos.length ? [h('h2', null, 'Pedidos (repuestos y materiales)'), h('div', { class: 'tarjeta' }, h('ul', { class: 'lista' }, t.pedidos.map(p =>
+      h('li', null, (p.clase === 'Material' ? '🧰 ' : '') + p.cantidad + ' × ' + nombreConMedida(p) + (p.detalle ? ' — ' + p.detalle : ''),
         h('div', { class: 'suave chico' }, p.pedido_por + ' · ' + fechaHora(p.fecha))))))] : null,
-    t.usados.length ? [h('h2', null, 'Repuestos usados'), h('div', { class: 'tarjeta' }, h('ul', { class: 'lista' }, t.usados.map(u =>
-      h('li', null, u.cantidad + ' × ' + u.repuesto + (u.detalle ? ' — ' + u.detalle : '')))))] : null,
+    t.usados.length ? [h('h2', null, 'Repuestos y materiales usados'), h('div', { class: 'tarjeta' }, h('ul', { class: 'lista' }, t.usados.map(u =>
+      h('li', null, (u.clase === 'Material' ? '🧰 ' : '') + u.cantidad + ' × ' + u.repuesto + (u.detalle ? ' — ' + u.detalle : '')))))] : null,
     h('div', { style: { height: '8px' } }),
     acciones);
 }
@@ -220,7 +220,7 @@ async function traerEnCurso(idTrabajo) {
 export async function pantallaPedidoTrabajo(cont, [idTrabajo]) {
   const [t, datos] = await Promise.all([traerEnCurso(idTrabajo), datosAlDia()]);
   ponerTitulo('Pedir repuestos · ' + t.donde);
-  const form = formularioPedido({ catalogo: t.catalogo, conMaquina: !!t.id_maquina, stock: datos.stock });
+  const form = formularioPedido({ catalogo: t.catalogo, conMaquina: !!t.id_maquina, stock: datos.stock, materiales: datos.materiales || [] });
 
   async function enviar(boton) {
     const items = await form.confirmarEnvio();
@@ -243,7 +243,7 @@ export async function pantallaTerminarTrabajo(cont, [idTrabajo]) {
   const [t, datos] = await Promise.all([traerEnCurso(idTrabajo), datosAlDia()]);
   ponerTitulo('Terminar · ' + t.donde);
   const realizado = h('textarea', { placeholder: 'Qué hiciste', maxlength: 2000 });
-  const usados = editorUsados([t.pedidos, t.catalogo], datos.stock);
+  const usados = editorUsados([t.pedidos, t.catalogo], datos.stock, datos.materiales || []);
 
   async function enviar(boton) {
     if (!realizado.value.trim()) return aviso('Contá qué hiciste.', 'error');

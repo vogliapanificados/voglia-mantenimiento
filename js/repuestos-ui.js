@@ -2,13 +2,31 @@
  * ============================================================
  *  Voglia Mantenimiento — repuestos-ui.js
  *  Piezas de pantalla que se repiten en reparaciones y trabajos:
- *   - formularioPedido: elegir repuestos del catálogo o agregar nuevos
- *   - editorUsados: cargar los repuestos usados (con sugerencias)
+ *   - formularioPedido: elegir repuestos del catálogo, materiales de la lista o agregar nuevos
+ *   - editorUsados: cargar los repuestos y materiales usados (con sugerencias)
+ *  Materiales (05/12/2026): electrodos, discos, grasa… Nunca quedan en la lista de
+ *  repuestos de la máquina. Lo que se escribe a mano se marca 🔩 Repuesto o 🧰 Material.
  * ============================================================
  */
 import { h, poner, aviso, confirmar } from './ui.js';
 
 export const nombreConMedida = (r) => r.repuesto + (r.medida ? ' (' + r.medida + ')' : '');
+
+export const MATERIAL = 'Material';
+export const REPUESTO = 'Repuesto';
+/** 🧰 delante de los materiales (para listas e historial). */
+export const conClase = (r, texto) => (r && r.clase === MATERIAL ? '🧰 ' : '') + texto;
+const nombreMaterial = (m) => m.material + (m.medida ? ' (' + m.medida + ')' : '');
+
+/** Dos botones para elegir si lo escrito es un repuesto de la máquina o un material. */
+function elegirClase(it, alCambiar, conRepuesto = true) {
+  if (!conRepuesto) return null;
+  const boton = (clase, texto) => h('button', {
+    type: 'button', class: 'opcion' + (it.clase === clase ? ' elegida' : ''),
+    onclick: () => { it.clase = clase; alCambiar(); }
+  }, texto);
+  return h('div', { class: 'opciones dos clase-item' }, boton(REPUESTO, '🔩 Repuesto'), boton(MATERIAL, '🧰 Material'));
+}
 
 const claveRep = (repuesto, medida) => (String(repuesto || '') + '|' + String(medida || '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
@@ -25,17 +43,20 @@ function campo(obj, prop, props = {}) {
 }
 
 /**
- * Formulario de pedido de repuestos.
+ * Formulario de pedido de repuestos y materiales.
  * catalogo: repuestos típicos de la máquina ([] si no hay máquina).
- * conMaquina: si se ofrece "sumarlo a los repuestos típicos".
+ * conMaquina: si hay máquina (los repuestos nuevos quedan en su lista).
+ * materiales: lista general de materiales. soloMateriales: pedido suelto de materiales (sin máquina).
  * Devuelve { elementos, leer(), confirmarEnvio() } — confirmarEnvio() muestra el resumen
  * y devuelve los ítems si el usuario confirma (o null).
  */
-export function formularioPedido({ catalogo = [], conMaquina = true, stock = [] }) {
+export function formularioPedido({ catalogo = [], conMaquina = true, stock = [], materiales = [], soloMateriales = false }) {
+  if (soloMateriales) catalogo = [];
   const elegidos = {};   // id_repuesto → ítem
-  const nuevos = [];     // repuestos fuera del catálogo
+  const nuevos = [];     // materiales de la lista y lo escrito a mano
   const cajaCatalogo = h('div');
   const cajaNuevos = h('div');
+  const cajaMateriales = h('div');
 
   function dibujarCatalogo() {
     poner(cajaCatalogo, catalogo.map(r => {
@@ -57,34 +78,55 @@ export function formularioPedido({ catalogo = [], conMaquina = true, stock = [] 
   }
 
   function dibujarNuevos() {
-    poner(cajaNuevos, nuevos.map((it, i) => h('div', { class: 'item-repuesto elegido' },
-      h('div', { class: 'fila' },
-        h('span', { class: 'negrita crece' }, 'Repuesto'),
-        h('button', { class: 'btn-link', style: { color: 'var(--rojo)' }, onclick: () => { nuevos.splice(i, 1); dibujarNuevos(); } }, 'Quitar')),
-      h('div', { class: 'campos' },
-        campo(it, 'repuesto', { class: 'ancho', placeholder: 'Nombre del repuesto', 'aria-label': 'Repuesto' }),
-        campo(it, 'cantidad', { inputmode: 'decimal', placeholder: 'Cant.', 'aria-label': 'Cantidad' }),
-        campo(it, 'medida', { placeholder: 'Medida / especificación', 'aria-label': 'Medida' }),
-        campo(it, 'detalle', { class: 'ancho', placeholder: 'Detalle (opcional)', 'aria-label': 'Detalle' })),
-      // Decidido con Juan: todo repuesto pedido para una máquina queda en su lista (sin casilla)
-      conMaquina ? h('p', { class: 'suave chico' }, '📌 Queda en los repuestos de esta máquina para la próxima vez.') : null)));
+    poner(cajaNuevos, nuevos.map((it, i) => {
+      const esMaterial = it.clase === MATERIAL;
+      return h('div', { class: 'item-repuesto elegido' + (esMaterial ? ' material' : '') },
+        h('div', { class: 'fila' },
+          h('span', { class: 'negrita crece' }, it.id_material ? '🧰 ' + it.repuesto : esMaterial ? '🧰 Material' : '🔩 Repuesto'),
+          h('button', { class: 'btn-link', style: { color: 'var(--rojo)' }, onclick: () => { nuevos.splice(i, 1); dibujarNuevos(); } }, 'Quitar')),
+        // Lo escrito a mano: ¿repuesto de la máquina o material?
+        it.id_material ? null : elegirClase(it, dibujarNuevos, !soloMateriales),
+        h('div', { class: 'campos' },
+          it.id_material ? null : campo(it, 'repuesto', { class: 'ancho', placeholder: esMaterial ? 'Nombre del material' : 'Nombre del repuesto', 'aria-label': esMaterial ? 'Material' : 'Repuesto' }),
+          campo(it, 'cantidad', { inputmode: 'decimal', placeholder: 'Cant.', 'aria-label': 'Cantidad' }),
+          campo(it, 'medida', { placeholder: 'Medida / especificación', 'aria-label': 'Medida' }),
+          campo(it, 'detalle', { class: 'ancho', placeholder: 'Detalle (opcional)', 'aria-label': 'Detalle' })),
+        // Decidido con Juan: todo repuesto pedido para una máquina queda en su lista; los materiales nunca
+        esMaterial ? h('p', { class: 'suave chico' }, '🧰 Material: no queda asignado a la máquina.')
+          : conMaquina ? h('p', { class: 'suave chico' }, '📌 Queda en los repuestos de esta máquina para la próxima vez.') : null);
+    }));
   }
 
-  const agregarNuevo = () => { nuevos.push({ repuesto: '', cantidad: '1', medida: '', detalle: '', agregar_catalogo: conMaquina }); dibujarNuevos(); };
-  dibujarCatalogo();
-  if (!catalogo.length) agregarNuevo(); else dibujarNuevos();
+  // Materiales de la lista: tocar uno lo agrega al pedido
+  function dibujarMateriales() {
+    poner(cajaMateriales, materiales.length ? h('div', { class: 'filtros', style: { flexWrap: 'wrap' } }, materiales.map(m => {
+      const s = enStock(stock, m.material, m.medida);
+      return h('button', { type: 'button', class: 'filtro', onclick: () => {
+        nuevos.push({ id_material: m.id_material, repuesto: m.material, medida: m.medida || '', cantidad: '1', detalle: '', clase: MATERIAL });
+        dibujarNuevos();
+      } }, '+ ' + nombreMaterial(m) + (s ? ' · ' + textoStock(s) : ''));
+    })) : null);
+  }
 
-  const leer = () => [...Object.values(elegidos), ...nuevos.filter(n => n.repuesto.trim())].map(it => ({
-    id_repuesto: it.id_repuesto, repuesto: it.repuesto.trim(), cantidad: String(it.cantidad || '1').trim() || '1',
-    medida: (it.medida || '').trim(), detalle: (it.detalle || '').trim(), agregar_catalogo: !!it.agregar_catalogo
+  const agregarNuevo = (clase) => {
+    nuevos.push({ repuesto: '', cantidad: '1', medida: '', detalle: '', clase: soloMateriales ? MATERIAL : clase || REPUESTO });
+    dibujarNuevos();
+  };
+  dibujarCatalogo();
+  dibujarMateriales();
+  if (!catalogo.length && !soloMateriales) agregarNuevo(); else dibujarNuevos();
+
+  const leer = () => [...Object.values(elegidos).map(it => Object.assign({ clase: REPUESTO }, it)), ...nuevos.filter(n => n.repuesto.trim())].map(it => ({
+    id_repuesto: it.id_repuesto, id_material: it.id_material, repuesto: it.repuesto.trim(), cantidad: String(it.cantidad || '1').trim() || '1',
+    medida: (it.medida || '').trim(), detalle: (it.detalle || '').trim(), clase: soloMateriales ? MATERIAL : it.clase || REPUESTO
   }));
 
   async function confirmarEnvio() {
     const items = leer();
-    if (!items.length) { aviso('Elegí o agregá al menos un repuesto.', 'error'); return null; }
+    if (!items.length) { aviso(soloMateriales ? 'Elegí o agregá al menos un material.' : 'Elegí o agregá al menos un repuesto o material.', 'error'); return null; }
     const ok = await confirmar({
       titulo: 'Enviar pedido',
-      texto: h('ul', { class: 'lista' }, items.map(it => h('li', null, it.cantidad + ' × ' + nombreConMedida(it) + (it.detalle ? ' — ' + it.detalle : '')))),
+      texto: h('ul', { class: 'lista' }, items.map(it => h('li', null, conClase(it, it.cantidad + ' × ' + nombreConMedida(it)) + (it.detalle ? ' — ' + it.detalle : '')))),
       si: 'Enviar a Juan'
     });
     return ok ? items : null;
@@ -92,10 +134,18 @@ export function formularioPedido({ catalogo = [], conMaquina = true, stock = [] 
 
   return {
     elementos: [
-      h('p', { class: 'suave' }, 'Elegí los repuestos que necesitás. Le llega el pedido a Juan por Telegram para mandar a comprarlos.'),
-      catalogo.length ? [h('h2', null, 'Repuestos típicos de la máquina'), cajaCatalogo, h('h2', null, 'Otros repuestos')] : h('h2', null, 'Repuestos'),
+      h('p', { class: 'suave' }, soloMateriales
+        ? 'Elegí los materiales que hacen falta (electrodos, discos, grasa…). Le llega el pedido a Juan por Telegram.'
+        : 'Elegí lo que necesitás. Le llega el pedido a Juan por Telegram para mandar a comprarlo.'),
+      catalogo.length ? [h('h2', null, '🔩 Repuestos de la máquina'), cajaCatalogo] : null,
+      materiales.length ? [h('h2', null, '🧰 Materiales'), h('p', { class: 'suave chico' }, 'Electrodos, discos, grasa… No quedan asignados a la máquina. Tocá uno para agregarlo:'), cajaMateriales] : null,
+      h('h2', null, soloMateriales ? 'Lo que pedís' : 'Lo que pedís (además de lo tildado)'),
       cajaNuevos,
-      h('button', { class: 'btn btn-secundario', onclick: agregarNuevo }, catalogo.length ? '+ Agregar un repuesto que no está en la lista' : '+ Agregar otro repuesto')
+      soloMateriales
+        ? h('button', { class: 'btn btn-secundario', onclick: () => agregarNuevo(MATERIAL) }, '+ Escribir un material que no está en la lista')
+        : h('div', { class: 'fila-botones' },
+          h('button', { class: 'btn btn-secundario', onclick: () => agregarNuevo(REPUESTO) }, '+ Escribir un repuesto'),
+          h('button', { class: 'btn btn-secundario', onclick: () => agregarNuevo(MATERIAL) }, '+ Escribir un material'))
     ],
     leer,
     confirmarEnvio
@@ -103,10 +153,10 @@ export function formularioPedido({ catalogo = [], conMaquina = true, stock = [] 
 }
 
 /**
- * Repuestos usados. fuentes: listas de repuestos para sugerir (pedidos, catálogo).
- * Devuelve { elementos, leer() }.
+ * Repuestos y materiales usados. fuentes: listas de repuestos para sugerir (pedidos, catálogo).
+ * materiales: lista general de materiales. Devuelve { elementos, leer() }.
  */
-export function editorUsados(fuentes = [], stock = []) {
+export function editorUsados(fuentes = [], stock = [], materiales = []) {
   const usados = [];
   const caja = h('div');
 
@@ -117,46 +167,57 @@ export function editorUsados(fuentes = [], stock = []) {
     const texto = nombreConMedida(r);
     if (vistos.has(texto)) return;
     vistos.add(texto);
-    sugerencias.push({ texto, cantidad: r.cantidad ? String(r.cantidad) : '1' });
+    sugerencias.push({ texto, cantidad: r.cantidad ? String(r.cantidad) : '1', clase: r.clase === MATERIAL ? MATERIAL : REPUESTO });
   });
 
   function dibujar() {
-    poner(caja, usados.length ? usados.map((it, i) => h('div', { class: 'item-repuesto elegido' },
-      h('div', { class: 'fila' },
-        h('span', { class: 'negrita crece' }, it.id_stock ? '📦 Del stock' : 'Repuesto usado'),
-        h('button', { class: 'btn-link', style: { color: 'var(--rojo)' }, onclick: () => { usados.splice(i, 1); dibujar(); } }, 'Quitar')),
-      h('div', { class: 'campos' },
-        campo(it, 'repuesto', { class: 'ancho', placeholder: 'Repuesto', 'aria-label': 'Repuesto' }),
-        campo(it, 'cantidad', { inputmode: 'decimal', placeholder: 'Cant.', 'aria-label': 'Cantidad' }),
-        campo(it, 'detalle', { placeholder: 'Detalle (opcional)', 'aria-label': 'Detalle' }))))
-      : h('p', { class: 'suave' }, 'Todavía no agregaste repuestos usados.'));
+    poner(caja, usados.length ? usados.map((it, i) => {
+      const esMaterial = it.clase === MATERIAL;
+      return h('div', { class: 'item-repuesto elegido' + (esMaterial ? ' material' : '') },
+        h('div', { class: 'fila' },
+          h('span', { class: 'negrita crece' }, (it.id_stock ? '📦 Del stock · ' : '') + (esMaterial ? '🧰 Material' : '🔩 Repuesto')),
+          h('button', { class: 'btn-link', style: { color: 'var(--rojo)' }, onclick: () => { usados.splice(i, 1); dibujar(); } }, 'Quitar')),
+        // Lo que viene del stock, de la lista de materiales o de una sugerencia ya sabe qué es
+        it.fijo ? null : elegirClase(it, dibujar),
+        h('div', { class: 'campos' },
+          campo(it, 'repuesto', { class: 'ancho', placeholder: esMaterial ? 'Material' : 'Repuesto', 'aria-label': esMaterial ? 'Material' : 'Repuesto' }),
+          campo(it, 'cantidad', { inputmode: 'decimal', placeholder: 'Cant.', 'aria-label': 'Cantidad' }),
+          campo(it, 'detalle', { placeholder: 'Detalle (opcional)', 'aria-label': 'Detalle' })));
+    }) : h('p', { class: 'suave' }, 'Todavía no agregaste repuestos ni materiales usados.'));
   }
   dibujar();
-  const agregar = (repuesto = '', cantidad = '1', idStock = '') => {
+  const agregar = (repuesto = '', cantidad = '1', idStock = '', clase = REPUESTO, fijo = false) => {
     // Si ya está cargado ese mismo del stock, no se repite
     if (idStock && usados.some(u => u.id_stock === idStock)) return;
-    usados.push({ repuesto, cantidad, detalle: '', id_stock: idStock });
+    usados.push({ repuesto, cantidad, detalle: '', id_stock: idStock, clase, fijo });
     dibujar();
   };
 
   return {
     elementos: [
-      h('h2', null, 'Repuestos usados'),
+      h('h2', null, 'Repuestos y materiales usados'),
       (stock || []).length ? [
         h('p', { class: 'suave chico' }, 'Del stock (se descuenta solo):'),
         h('div', { class: 'filtros', style: { flexWrap: 'wrap' } }, stock.map(x =>
-          h('button', { class: 'filtro', onclick: () => agregar(nombreConMedida(x), '1', x.id_stock) }, '+ ' + nombreConMedida(x) + ' · ' + textoStock(x))))
+          h('button', { class: 'filtro', onclick: () => agregar(nombreConMedida(x), '1', x.id_stock, x.clase === MATERIAL ? MATERIAL : REPUESTO, true) },
+            '+ ' + conClase(x, nombreConMedida(x)) + ' · ' + textoStock(x))))
       ] : null,
       sugerencias.length ? [
         h('p', { class: 'suave chico' }, 'Pueden ser distintos de los que pediste. Tocá uno para agregarlo:'),
         h('div', { class: 'filtros', style: { flexWrap: 'wrap' } }, sugerencias.map(s =>
-          h('button', { class: 'filtro', onclick: () => agregar(s.texto, s.cantidad) }, '+ ' + s.texto)))
+          h('button', { class: 'filtro', onclick: () => agregar(s.texto, s.cantidad, '', s.clase, true) }, '+ ' + conClase(s, s.texto))))
+      ] : null,
+      (materiales || []).length ? [
+        h('p', { class: 'suave chico' }, '🧰 Materiales (no quedan en la máquina):'),
+        h('div', { class: 'filtros', style: { flexWrap: 'wrap' } }, materiales.map(m =>
+          h('button', { class: 'filtro', onclick: () => agregar(nombreMaterial(m), '1', '', MATERIAL, true) }, '+ ' + nombreMaterial(m))))
       ] : null,
       caja,
-      h('button', { class: 'btn btn-secundario', onclick: () => agregar() }, '+ Agregar otro repuesto')
+      h('button', { class: 'btn btn-secundario', onclick: () => agregar() }, '+ Escribir otro (repuesto o material)')
     ],
     leer: () => usados.filter(u => u.repuesto.trim()).map(u => ({
-      repuesto: u.repuesto.trim(), cantidad: String(u.cantidad || '1').trim() || '1', detalle: (u.detalle || '').trim(), id_stock: u.id_stock || undefined
+      repuesto: u.repuesto.trim(), cantidad: String(u.cantidad || '1').trim() || '1', detalle: (u.detalle || '').trim(),
+      id_stock: u.id_stock || undefined, clase: u.clase === MATERIAL ? MATERIAL : REPUESTO
     }))
   };
 }

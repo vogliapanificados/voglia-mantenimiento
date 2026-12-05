@@ -26,7 +26,7 @@ export async function pantallaAdmin(cont) {
     h('h2', null, 'Máquinas y planta'),
     opcion('🏭', 'Máquinas', 'Alta, ficha técnica, sector y baja', 'admin/maquinas'),
     opcion('🔵', 'Plan preventivo', 'Tareas preventivas por máquina o por tipo', 'admin/preventivo'),
-    opcion('📝', 'Listas', 'Sectores, tipos de falla, causas y tipos de máquina', 'admin/listas'),
+    opcion('📝', 'Listas', 'Sectores, tipos de falla, causas, materiales y tipos de máquina', 'admin/listas'),
     h('p', { class: 'suave chico' }, 'Para cargar muchas máquinas juntas: pestaña Importar de la planilla y menú Voglia › Importar máquinas.'),
 
     h('h2', null, 'Repuestos y compras'),
@@ -618,6 +618,18 @@ export async function pantallaListas(cont) {
       h('button', { class: 'btn-link', onclick: () => pedirTexto('Cambiar nombre', c, nuevo => cargar('guardarCausa', { causa: nuevo, causa_anterior: c })) }, 'Editar'),
       h('button', { class: 'btn-link', style: { color: 'var(--rojo)' }, onclick: () => quitar(c, () => cargar('guardarCausa', { causa: c, activo: 'NO' })) }, 'Quitar'))))),
     h('button', { class: 'btn btn-secundario', onclick: () => pedirTexto('Nueva causa', '', nuevo => cargar('guardarCausa', { causa: nuevo })) }, '+ Agregar causa'),
+
+    // Materiales (05/12/2026): no son de ninguna máquina. Los que se escriben a mano al pedir o usar se suman solos.
+    h('h2', null, '🧰 Materiales'),
+    h('p', { class: 'suave chico' }, 'Electrodos, discos, grasa… Se eligen al pedir o al cargar lo usado y nunca quedan asignados a una máquina. Si alguien escribe uno nuevo, se suma solo a esta lista.'),
+    h('div', { class: 'tarjeta' }, h('ul', { class: 'lista' }, (datos.materiales || []).map(m => {
+      const texto = m.material + (m.medida ? ' (' + m.medida + ')' : '');
+      return h('li', { class: 'fila' },
+        h('span', { class: 'crece' }, texto),
+        h('button', { class: 'btn-link', onclick: () => pedirTexto('Cambiar nombre', m.material, nuevo => cargar('guardarMaterial', { id_material: m.id_material, material: nuevo, medida: m.medida })) }, 'Editar'),
+        h('button', { class: 'btn-link', style: { color: 'var(--rojo)' }, onclick: () => quitar(texto, () => cargar('guardarMaterial', { id_material: m.id_material, material: m.material, medida: m.medida, activo: 'NO' })) }, 'Quitar'));
+    }))),
+    h('button', { class: 'btn btn-secundario', onclick: () => pedirTexto('Nuevo material', '', nuevo => cargar('guardarMaterial', { material: nuevo })) }, '+ Agregar material'),
 
     h('h2', null, 'Tipos de máquina'),
     h('div', { class: 'tarjeta' }, h('ul', { class: 'lista' }, datos.tipos_maquina.map(t => h('li', { class: 'fila' },

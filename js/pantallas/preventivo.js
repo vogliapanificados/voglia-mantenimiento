@@ -207,7 +207,7 @@ export async function pantallaTerminarPreventivo(cont, [idTarea]) {
   dibujarPasos();
 
   const observacion = h('textarea', { placeholder: 'Cómo encontraste la máquina, qué hiciste…', maxlength: 2000 });
-  const usados = editorUsados([t.catalogo], datos.stock);
+  const usados = editorUsados([t.catalogo], datos.stock, datos.materiales || []);
 
   // ¿Encontró un problema? → falla
   let conFalla = false;
