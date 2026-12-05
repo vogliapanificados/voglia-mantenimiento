@@ -1,5 +1,9 @@
 // Plano de la planta de Voglia.
 //
+// 05/12/2026: se agrandó Producción (y todas las salas son más altas) para que
+// entren cómodas las máquinas con su nombre. El SVG vigente se editó a mano;
+// herramientas/generar_plano.py genera una versión vieja (no usarlo sin revisar).
+//
 // El plano es un único dibujo de toda la planta (img/plano-planta.svg), hecho a
 // partir del croquis de Juan (docs/croquis-planta-original.png). Se dibuja con
 // herramientas/generar_plano.py; si cambia la planta, se edita ese archivo y se
@@ -12,21 +16,21 @@
 
 export const PLANO = {
   archivo: 'img/plano-planta.svg',
-  ancho: 1200,   // unidades del dibujo (viewBox)
-  alto: 560,
+  ancho: 1505,   // unidades del dibujo (viewBox)
+  alto: 650,
   // relación alto/ancho, para reservar el lugar del plano en la pantalla
-  proporcion: 560 / 1200
+  proporcion: 650 / 1505
 };
 
 // Recorte (zoom) de cada sector dentro del plano, en % del dibujo.
 // El orden es el del recorrido del producto, igual que la pestaña Sectores.
 // "Externas" no está acá: no va en el plano, se muestra como lista.
 export const SECTORES_PLANO = [
-  { sector: 'Producción',   id: 'produccion',   orden: 1, zoom: { x: 65.42, y: 26.79, ancho: 32.92, alto: 69.64 } },
-  { sector: 'Fermentadora', id: 'fermentadora', orden: 2, zoom: { x: 55.83, y: 26.79, ancho:  9.58, alto: 69.64 } },
-  { sector: 'Hornos',       id: 'hornos',       orden: 3, zoom: { x: 45.83, y: 26.79, ancho: 10.00, alto: 69.64 } },
-  { sector: 'Enfriado',     id: 'enfriado',     orden: 4, zoom: { x: 39.17, y: 26.79, ancho:  6.67, alto: 69.64 } },
-  { sector: 'Envase',       id: 'envase',       orden: 5, zoom: { x:  1.67, y: 26.79, ancho: 37.50, alto: 69.64 } }
+  { sector: 'Producción',   id: 'produccion',   orden: 1, zoom: { x: 52.16, y: 23.08, ancho: 46.51, alto: 73.85 } },
+  { sector: 'Fermentadora', id: 'fermentadora', orden: 2, zoom: { x: 44.52, y: 23.08, ancho: 7.64, alto: 73.85 } },
+  { sector: 'Hornos',       id: 'hornos',       orden: 3, zoom: { x: 36.54, y: 23.08, ancho: 7.97, alto: 73.85 } },
+  { sector: 'Enfriado',     id: 'enfriado',     orden: 4, zoom: { x: 31.23, y: 23.08, ancho: 5.32, alto: 73.85 } },
+  { sector: 'Envase',       id: 'envase',       orden: 5, zoom: { x: 1.33, y: 23.08, ancho: 29.90, alto: 73.85 } }
 ];
 
 // Margen que se agrega alrededor del sector al hacer zoom, en % del plano,

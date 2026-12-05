@@ -13,6 +13,7 @@ import { es, recargarDatos, invalidarDatos } from '../estado.js';
 import { ir } from '../app.js';
 import { PLANO, recorteDeSector, salaDeSector, viewBoxVista } from '../datos/planos.js';
 import { tarjetaMaquina } from './maquinas.js';
+import { dibujoMaquina, normalizar } from '../datos/dibujos-maquinas.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const TODA = 'Toda la planta';
@@ -58,6 +59,84 @@ function rectSala(sala) {
 const enPlano = (m) => m.plano_x !== null && m.plano_x !== undefined && m.plano_y !== null && m.plano_y !== undefined;
 const etiquetaCorta = (m) => m.tipo + ' ' + m.numero;
 
+// Tamaños en unidades del plano (el plano completo mide PLANO.ancho × PLANO.alto)
+const TAM_GENERAL = 30; // dibujito en "Toda la planta"
+const TAM_SECTOR = 36;  // dibujito dentro de un sector
+const LETRA = 14;       // letra de los nombres dentro de un sector
+
+/** Las máquinas de una línea comparten el Modelo "Línea …" (ej. "Línea Ambro"). */
+function claveLinea(m) {
+  const mod = normalizar(m.modelo);
+  return mod.startsWith('linea ') ? m.sector + '|' + mod : null;
+}
+/** "Línea ambro" → "Línea Ambro" */
+function textoLinea(m) {
+  return String(m.modelo).trim().replace(/^l[ií]nea\s+/i, '').replace(/(^|\s)\S/g, x => x.toUpperCase()).replace(/^/, 'Línea ');
+}
+
+/** Nombre en el plano: tipo + número, sin la marca ("Amasadora 1"). */
+function nombreCorto(m) {
+  return (m.tipo + ' ' + m.numero).trim();
+}
+
+/** Parte un nombre largo en dos renglones (el número queda con la última palabra). */
+function partirNombre(texto, maximo) {
+  if (texto.length <= maximo) return [texto];
+  const palabras = texto.split(' ');
+  let mejor = null;
+  for (let i = 1; i < palabras.length; i++) {
+    const a = palabras.slice(0, i).join(' '), b = palabras.slice(i).join(' ');
+    const largo = Math.max(a.length, b.length);
+    if (!mejor || largo < mejor.largo) mejor = { largo, lineas: [a, b] };
+  }
+  return mejor ? mejor.lineas : [texto];
+}
+
+/** Ancho aproximado de un texto (letra del sistema, seminegrita). */
+function anchoTexto(texto, letra, negrita) {
+  let ancho = 0;
+  for (const c of texto) ancho += /[mwMW]/.test(c) ? 0.85 : /[ilIjtf1.,' ]/.test(c) ? 0.33 : /[A-Z0-9]/.test(c) ? 0.66 : 0.56;
+  return ancho * letra * (negrita ? 1.06 : 1) + 4;
+}
+
+/**
+ * Busca dónde poner el nombre de una máquina sin tapar nada. Para que se lea parejo:
+ *  - en una columna (máquinas una debajo de la otra) el nombre va al costado que da
+ *    hacia el centro de la sala, igual para todas;
+ *  - en una fila, en una línea o sola, va abajo.
+ * Si ese lugar está ocupado prueba los otros lados (y un poco más lejos). Si no hay
+ * lugar libre, usa el que menos tapa. Siempre dentro de la sala.
+ */
+function mejorLugar(n, ancho, alto, ocupado, limite, iconos) {
+  const sep = 3;
+  const otros = iconos.filter(o => o.id !== n.m.id_maquina);
+  const enColumna = !n.enLinea && otros.some(o => Math.abs((o.x1 + o.x2) / 2 - n.cx) < n.w * 0.6 && Math.abs((o.y1 + o.y2) / 2 - n.cy) < n.h * 2.2);
+  const haciaElCentro = n.cx > limite.x + limite.w / 2 ? 'izquierda' : 'derecha';
+  const orden = enColumna
+    ? [haciaElCentro, haciaElCentro === 'izquierda' ? 'derecha' : 'izquierda', 'abajo', 'arriba']
+    : ['abajo', 'arriba', 'derecha', 'izquierda'];
+  const lugar = {
+    abajo: (e) => ({ x: n.cx - ancho / 2, y: n.cy + n.h / 2 + sep + e }),
+    arriba: (e) => ({ x: n.cx - ancho / 2, y: n.cy - n.h / 2 - sep - e - alto }),
+    derecha: (e) => ({ x: n.cx + n.w / 2 + sep + e, y: n.cy - alto / 2 }),
+    izquierda: (e) => ({ x: n.cx - n.w / 2 - sep - e - ancho, y: n.cy - alto / 2 })
+  };
+  let mejor = null;
+  for (const extra of [0, LETRA * 0.9, LETRA * 1.8]) {
+    for (const lado of orden) {
+      const c = lugar[lado](extra);
+      // Dentro de la sala
+      const x = Math.min(Math.max(c.x, limite.x + 4), limite.x + limite.w - ancho - 4);
+      const y = Math.min(Math.max(c.y, limite.y + 4), limite.y + limite.h - alto - 4);
+      const caja = { x1: x, y1: y, x2: x + ancho, y2: y + alto };
+      const tapa = ocupado.reduce((t, o) => t + Math.max(0, Math.min(o.x2, caja.x2) - Math.max(o.x1, caja.x1)) * Math.max(0, Math.min(o.y2, caja.y2) - Math.max(o.y1, caja.y1)), 0);
+      if (tapa === 0) return caja;
+      if (!mejor || tapa < mejor.tapa) mejor = { tapa, caja };
+    }
+  }
+  return mejor.caja;
+}
+
 // ============================================================
 
 export async function pantallaPlanta(cont) {
@@ -75,6 +154,7 @@ export async function pantallaPlanta(cont) {
   if (!vistas.includes(vista)) vista = TODA;
   let ubicando = false;
   let elegida = null; // id de la máquina elegida en modo ubicar
+  let acercamiento = null; // zoom con los dedos dentro de un sector: { sala, z, cx, cy } (se mantiene al redibujar)
 
   const solapas = h('div', { class: 'filtros' });
   const caja = h('div');
@@ -84,6 +164,7 @@ export async function pantallaPlanta(cont) {
     localStorage.setItem(CLAVE_VISTA, v);
     ubicando = false;
     elegida = null;
+    acercamiento = null;
     dibujar();
   }
 
@@ -124,8 +205,6 @@ export async function pantallaPlanta(cont) {
     svg.setAttribute('class', 'plano-svg' + (ubicando ? ' ubicando' : ''));
     svg.setAttribute('aria-label', sala ? 'Plano del sector ' + sector.sector : 'Plano de la planta');
 
-    const radio = vb[2] * (sala ? 0.022 : 0.012);
-
     // Sala elegida: atenuar el resto del plano
     if (sala) {
       const r = rectSala(sala);
@@ -144,33 +223,8 @@ export async function pantallaPlanta(cont) {
       });
     }
 
-    // Puntos de las máquinas
-    const capa = s('g', { class: 'puntos' });
-    ubicadas.forEach(m => {
-      const cx = m.plano_x / 100 * PLANO.ancho, cy = m.plano_y / 100 * PLANO.alto;
-      const g = s('g', { class: 'punto' + (elegida === m.id_maquina ? ' elegido' : ''), 'data-id': m.id_maquina, transform: `translate(${cx} ${cy})` },
-        s('circle', { r: radio * 2.2, fill: 'transparent' }), // zona de toque más grande
-        s('circle', { r: radio, fill: COLOR[m.estado] || '#9ca3af', stroke: '#fff', 'stroke-width': radio * 0.3 }),
-        // Titila: en falla rápido (es prioridad), en reparación más lento
-        m.estado === 'En falla' || m.estado === 'En reparación'
-          ? s('circle', {
-              r: radio * 1.6, fill: 'none', stroke: COLOR[m.estado], 'stroke-width': radio * 0.3,
-              class: m.estado === 'En falla' ? 'pulso pulso-rapido' : 'pulso'
-            }) : null,
-        sala ? s('text', {
-          x: radio * 1.5, y: radio * 0.5, 'font-size': radio * 1.5, 'font-weight': 600, fill: '#1f2937',
-          stroke: '#fff', 'stroke-width': radio * 0.45, 'paint-order': 'stroke'
-        }, etiquetaCorta(m)) : null,
-        s('title', null, m.nombre + ' · ' + m.estado));
-      g.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        if (ubicando) { elegida = m.id_maquina; dibujar(); return; }
-        ir((es('electricista') ? 'trabajo-electrico/' : 'maquina/') + m.id_maquina); // el electricista carga el trabajo ahí mismo
-      });
-      if (ubicando) habilitarArrastre(g, m, svg, sala);
-      capa.appendChild(g);
-    });
-    svg.appendChild(capa);
+    // Máquinas: dibujito por tipo (color = estado), líneas como un bloque y nombres sin pisarse
+    svg.appendChild(capaMaquinas(ubicadas, svg, sala));
 
     // Modo ubicar: tocar en el plano pone la máquina elegida ahí
     if (ubicando) {
@@ -192,7 +246,7 @@ export async function pantallaPlanta(cont) {
     const conProblemas = delaVista.filter(m => m.estado !== 'Funcionando normalmente');
     const partes = [
       resumen,
-      h('div', { class: 'plano-caja' + (sala ? ' zoom' : '') }, svg),
+      sala ? cajaConZoom(svg, vb, sala) : h('div', { class: 'plano-caja' }, svg),
       !sala && ubicadas.length < delaVista.length
         ? h('p', { class: 'suave chico' }, (delaVista.length - ubicadas.length) + ' máquina(s) todavía sin ubicar en el plano.' +
           (es('admin') ? ' Entrá a un sector y tocá "Ubicar máquinas".' : '')) : null,
@@ -210,6 +264,248 @@ export async function pantallaPlanta(cont) {
       partes.push(conProblemas.map(tarjetaMaquina));
     }
     return partes;
+  }
+
+  // ---------- Ampliar y mover el plano de un sector ----------
+  /**
+   * El plano del sector se puede ampliar (hasta 5 veces) con dos dedos, con la rueda
+   * del mouse o con los botones ＋ / －, y moverlo con un dedo cuando está ampliado.
+   * Cambia el viewBox del SVG (todo sigue vectorial y nítido).
+   */
+  function cajaConZoom(svg, base, sala) {
+    if (!acercamiento || acercamiento.sala !== sala) {
+      acercamiento = { sala, z: 1, cx: base[0] + base[2] / 2, cy: base[1] + base[3] / 2 };
+    }
+    const v = acercamiento;
+    const MAX = 5;
+
+    function aplicar() {
+      v.z = Math.min(MAX, Math.max(1, v.z));
+      const w = base[2] / v.z, al = base[3] / v.z;
+      v.cx = Math.min(base[0] + base[2] - w / 2, Math.max(base[0] + w / 2, v.cx));
+      v.cy = Math.min(base[1] + base[3] - al / 2, Math.max(base[1] + al / 2, v.cy));
+      svg.setAttribute('viewBox', [v.cx - w / 2, v.cy - al / 2, w, al].map(n => Math.round(n * 10) / 10).join(' '));
+      // Sin ampliar, deslizar el dedo mueve la página; ampliado, mueve el plano
+      svg.style.touchAction = v.z > 1.01 ? 'none' : 'pan-x pan-y';
+      botonMenos.disabled = v.z <= 1.01;
+      botonMas.disabled = v.z >= MAX - 0.01;
+    }
+    // Píxeles de pantalla por unidad del plano, sin ampliar
+    const escalaBase = () => {
+      const r = svg.getBoundingClientRect();
+      return Math.min(r.width / base[2], r.height / base[3]) || 1;
+    };
+    // Unidad del plano que está debajo de un punto de la pantalla
+    const planoEn = (px, py) => {
+      const r = svg.getBoundingClientRect(), e = escalaBase() * v.z;
+      return { x: v.cx + (px - (r.left + r.width / 2)) / e, y: v.cy + (py - (r.top + r.height / 2)) / e };
+    };
+    // Amplía a `z` dejando quieto el punto del plano `p` que está en la pantalla en (px, py)
+    const ampliarEn = (z, p, px, py) => {
+      const r = svg.getBoundingClientRect();
+      v.z = Math.min(MAX, Math.max(1, z));
+      const e = escalaBase() * v.z;
+      v.cx = p.x - (px - (r.left + r.width / 2)) / e;
+      v.cy = p.y - (py - (r.top + r.height / 2)) / e;
+      aplicar();
+    };
+    const ampliarCentro = (factor) => {
+      const r = svg.getBoundingClientRect();
+      const px = r.left + r.width / 2, py = r.top + r.height / 2;
+      ampliarEn(v.z * factor, planoEn(px, py), px, py);
+    };
+
+    // Dedos / mouse
+    const dedos = new Map();
+    let inicio = null, movio = false;
+    svg.addEventListener('pointerdown', (ev) => {
+      // Ubicando, arrastrar una máquina la mueve (no el plano)
+      if (ubicando && ev.target.closest && ev.target.closest('.punto')) return;
+      dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      movio = false;
+      const lista = [...dedos.values()];
+      if (lista.length === 2) {
+        const medio = { x: (lista[0].x + lista[1].x) / 2, y: (lista[0].y + lista[1].y) / 2 };
+        inicio = { z: v.z, dist: Math.hypot(lista[0].x - lista[1].x, lista[0].y - lista[1].y) || 1, p: planoEn(medio.x, medio.y) };
+      } else {
+        inicio = { z: v.z, x: ev.clientX, y: ev.clientY, cx: v.cx, cy: v.cy };
+      }
+    });
+    svg.addEventListener('pointermove', (ev) => {
+      if (!dedos.has(ev.pointerId)) return;
+      dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const lista = [...dedos.values()];
+      if (lista.length >= 2 && inicio && inicio.dist) {
+        const medio = { x: (lista[0].x + lista[1].x) / 2, y: (lista[0].y + lista[1].y) / 2 };
+        const dist = Math.hypot(lista[0].x - lista[1].x, lista[0].y - lista[1].y);
+        ampliarEn(inicio.z * dist / inicio.dist, inicio.p, medio.x, medio.y);
+        movio = true;
+      } else if (lista.length === 1 && inicio && !inicio.dist && v.z > 1.01) {
+        const dx = ev.clientX - inicio.x, dy = ev.clientY - inicio.y;
+        if (!movio && Math.hypot(dx, dy) < 6) return;
+        if (!movio && svg.setPointerCapture) { try { svg.setPointerCapture(ev.pointerId); } catch (e) { /* nada */ } }
+        movio = true;
+        const e = escalaBase() * v.z;
+        v.cx = inicio.cx - dx / e; v.cy = inicio.cy - dy / e;
+        aplicar();
+      }
+    });
+    const soltar = (ev) => {
+      dedos.delete(ev.pointerId);
+      // Si queda un dedo después de ampliar, sigue moviendo desde ahí
+      const quedan = [...dedos.values()];
+      inicio = quedan.length === 1 ? { z: v.z, x: quedan[0].x, y: quedan[0].y, cx: v.cx, cy: v.cy } : null;
+    };
+    svg.addEventListener('pointerup', soltar);
+    svg.addEventListener('pointercancel', soltar);
+    // Después de mover o ampliar, el toque no abre la máquina
+    svg.addEventListener('click', (ev) => { if (movio) { ev.stopPropagation(); ev.preventDefault(); movio = false; } }, true);
+    // Rueda del mouse (en la compu)
+    svg.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      ampliarEn(v.z * (ev.deltaY < 0 ? 1.2 : 1 / 1.2), planoEn(ev.clientX, ev.clientY), ev.clientX, ev.clientY);
+    }, { passive: false });
+
+    const botonMas = h('button', { type: 'button', class: 'zoom-boton', 'aria-label': 'Ampliar', onclick: () => ampliarCentro(1.5) }, '＋');
+    const botonMenos = h('button', { type: 'button', class: 'zoom-boton', 'aria-label': 'Achicar', onclick: () => ampliarCentro(1 / 1.5) }, '－');
+    const botonVolver = h('button', { type: 'button', class: 'zoom-boton', 'aria-label': 'Ver la sala entera', onclick: () => { v.z = 1; aplicar(); } }, '⤢');
+    aplicar();
+    return [
+      h('div', { class: 'plano-caja zoom' }, svg),
+      h('div', { class: 'zoom-barra' },
+        h('span', { class: 'suave chico' }, '🔍 Ampliá con dos dedos y mové el plano con un dedo.'),
+        h('div', { class: 'zoom-botones' }, botonMenos, botonMas, botonVolver))
+    ];
+  }
+
+  // ---------- Máquinas sobre el plano ----------
+  /**
+   * Dibuja las máquinas ubicadas:
+   *  - cada una con el dibujito de su tipo, pintado con el color de su estado;
+   *  - las que forman una línea (mismo Modelo que empieza con "Línea", en el mismo
+   *    sector, ej. GR + Mesa de corte + Retráctil = "Línea Ambro") como un solo
+   *    bloque largo partido en tramos: cada tramo tiene su color y se toca aparte;
+   *  - dentro de un sector, el nombre de cada máquina (sin la marca) en el lugar
+   *    libre más cercano (abajo, a un costado o arriba), sin tapar otro nombre.
+   * En "Toda la planta" van solo los dibujitos.
+   */
+  function capaMaquinas(ubicadas, svg, sala) {
+    const tam = sala ? TAM_SECTOR : TAM_GENERAL; // lado del dibujito, en unidades del plano
+    const capa = s('g', { class: 'puntos' });
+    const ocupado = []; // rectángulos ya usados (dibujos, líneas, nombres): {x1,y1,x2,y2}
+    const nombres = []; // { m, cx, cy, ancho del dibujo, alto, lineas }
+    const iconos = [];  // dibujo de cada máquina: { id, x1, y1, x2, y2 }
+
+    const pos = (m) => ({ x: m.plano_x / 100 * PLANO.ancho, y: m.plano_y / 100 * PLANO.alto });
+
+    // Agrupa las líneas
+    const lineas = new Map();
+    const sueltas = [];
+    ubicadas.forEach(m => {
+      const clave = claveLinea(m);
+      if (!clave) { sueltas.push(m); return; }
+      if (!lineas.has(clave)) lineas.set(clave, []);
+      lineas.get(clave).push(m);
+    });
+    lineas.forEach((grupo, clave) => {
+      if (grupo.length < 2) { sueltas.push(...grupo); lineas.delete(clave); }
+    });
+
+    // Al tocar una máquina: ficha (o "Cargar un trabajo" si es el electricista); ubicando: elegirla
+    const alTocar = (g, m) => {
+      g.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (ubicando) { elegida = m.id_maquina; dibujar(); return; }
+        ir((es('electricista') ? 'trabajo-electrico/' : 'maquina/') + m.id_maquina);
+      });
+      if (ubicando) habilitarArrastre(g, m, svg, sala);
+    };
+
+    // Aro que titila (en falla rápido, en reparación más lento) y marca de elegida
+    const extras = (m, r) => [
+      m.estado === 'En falla' || m.estado === 'En reparación'
+        ? s('circle', { r: r * 1.15, fill: 'none', stroke: COLOR[m.estado], 'stroke-width': r * 0.22, class: m.estado === 'En falla' ? 'pulso pulso-rapido' : 'pulso' })
+        : null,
+      elegida === m.id_maquina ? s('circle', { r: r * 1.05, fill: 'none', stroke: '#111827', 'stroke-width': r * 0.14, 'stroke-dasharray': r * 0.3 }) : null
+    ];
+
+    // --- Líneas: un bloque largo con un tramo por máquina ---
+    lineas.forEach((grupo) => {
+      grupo.sort((a, b) => pos(a).x - pos(b).x);
+      const xs = grupo.map(m => pos(m).x);
+      const y = grupo.reduce((t, m) => t + pos(m).y, 0) / grupo.length;
+      const alto = tam * 1.05;
+      const x1 = xs[0] - tam * 0.75, x2 = xs[xs.length - 1] + tam * 0.75;
+      // Fondo y borde del bloque
+      capa.appendChild(s('rect', { x: x1 - 2, y: y - alto / 2 - 2, width: x2 - x1 + 4, height: alto + 4, rx: tam * 0.25, fill: '#334155' }));
+      grupo.forEach((m, i) => {
+        const p = pos(m);
+        const desde = i === 0 ? x1 : (xs[i - 1] + xs[i]) / 2;
+        const hasta = i === grupo.length - 1 ? x2 : (xs[i] + xs[i + 1]) / 2;
+        const color = COLOR[m.estado] || '#9ca3af';
+        // Cada tramo es su propio grupo (así se puede tocar y, ubicando, arrastrar)
+        const g = s('g', { class: 'punto tramo' + (elegida === m.id_maquina ? ' elegido' : ''), 'data-id': m.id_maquina, transform: `translate(${p.x} ${y})` },
+          s('rect', { x: desde - p.x + 1, y: -alto / 2, width: hasta - desde - 2, height: alto, rx: tam * 0.18, fill: color }),
+          dibujoMaquina(m.tipo, color, tam * 0.8),
+          ...extras(m, tam * 0.6),
+          s('title', null, m.nombre + ' · ' + m.estado));
+        alTocar(g, m);
+        capa.appendChild(g);
+        nombres.push({ m, cx: p.x, cy: y, w: hasta - desde, h: alto, enLinea: true });
+        iconos.push({ id: m.id_maquina, x1: desde, y1: y - alto / 2, x2: hasta, y2: y + alto / 2 });
+      });
+      ocupado.push({ x1: x1 - 2, y1: y - alto / 2 - 2, x2: x2 + 2, y2: y + alto / 2 + 2 });
+      // Título de la línea, arriba del bloque
+      if (sala) {
+        const tituloLinea = textoLinea(grupo[0]);
+        const anchoT = anchoTexto(tituloLinea, LETRA * 1.05, true);
+        const caja = { x1: (x1 + x2) / 2 - anchoT / 2, y1: y - alto / 2 - LETRA * 1.5, x2: (x1 + x2) / 2 + anchoT / 2, y2: y - alto / 2 - 3 };
+        ocupado.push(caja);
+        capa.appendChild(s('text', {
+          x: (x1 + x2) / 2, y: caja.y2 - LETRA * 0.25, 'font-size': LETRA * 1.05, 'font-weight': 700, fill: '#334155',
+          'text-anchor': 'middle', stroke: '#fff', 'stroke-width': LETRA * 0.3, 'paint-order': 'stroke', 'pointer-events': 'none'
+        }, '🔗 ' + tituloLinea));
+      }
+    });
+
+    // --- Máquinas sueltas ---
+    sueltas.forEach(m => {
+      const p = pos(m);
+      const color = COLOR[m.estado] || '#9ca3af';
+      const g = s('g', { class: 'punto' + (elegida === m.id_maquina ? ' elegido' : ''), 'data-id': m.id_maquina, transform: `translate(${p.x} ${p.y})` },
+        s('circle', { r: tam * 0.95, fill: 'transparent' }), // zona de toque más grande
+        dibujoMaquina(m.tipo, color, tam),
+        ...extras(m, tam * 0.62),
+        s('title', null, m.nombre + ' · ' + m.estado));
+      alTocar(g, m);
+      capa.appendChild(g);
+      ocupado.push({ x1: p.x - tam / 2, y1: p.y - tam / 2, x2: p.x + tam / 2, y2: p.y + tam / 2 });
+      nombres.push({ m, cx: p.x, cy: p.y, w: tam, h: tam });
+      iconos.push({ id: m.id_maquina, x1: p.x - tam / 2, y1: p.y - tam / 2, x2: p.x + tam / 2, y2: p.y + tam / 2 });
+    });
+
+    // --- Nombres (solo dentro de un sector) ---
+    if (sala) {
+      const limite = rectSala(sala);
+      // Primero los de las líneas (tienen menos lugar), después de arriba a abajo
+      nombres.sort((a, b) => (b.enLinea ? 1 : 0) - (a.enLinea ? 1 : 0) || a.cy - b.cy || a.cx - b.cx);
+      nombres.forEach(n => {
+        const lineasTexto = partirNombre(nombreCorto(n.m), n.enLinea ? 10 : 12);
+        const ancho = Math.max(...lineasTexto.map(l => anchoTexto(l, LETRA)));
+        const alto = lineasTexto.length * LETRA * 1.15;
+        const caja = mejorLugar(n, ancho, alto, ocupado, limite, iconos);
+        ocupado.push(caja);
+        const t = s('text', {
+          'font-size': LETRA, 'font-weight': 600, fill: '#1f2937', 'text-anchor': 'middle',
+          stroke: '#fff', 'stroke-width': LETRA * 0.3, 'paint-order': 'stroke', class: 'nombre-maquina'
+        });
+        lineasTexto.forEach((l, i) => t.appendChild(s('tspan', { x: (caja.x1 + caja.x2) / 2, y: caja.y1 + LETRA * (0.9 + i * 1.15) }, l)));
+        // Tocar el nombre también abre la máquina
+        t.addEventListener('click', (ev) => { ev.stopPropagation(); capa.querySelector(`[data-id="${n.m.id_maquina}"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: false })); });
+        capa.appendChild(t);
+      });
+    }
+    return capa;
   }
 
   // ---------- Modo ubicar (solo admin) ----------
