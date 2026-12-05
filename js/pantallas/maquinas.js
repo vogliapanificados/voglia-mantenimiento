@@ -139,8 +139,9 @@ export async function pantallaMaquina(cont, [idMaquina]) {
   if (activa && es('electricista')) {
     acciones.unshift(h('button', { class: 'btn btn-verde', onclick: () => ir('trabajo-electrico/' + idMaquina) }, '⚡ Cargar un trabajo en esta máquina'));
   }
-  if (activa && !externa && es('admin', 'encargado')) {
-    acciones.push(h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-trabajo/' + idMaquina) }, '🛠️ Pedir un trabajo en esta máquina'));
+  if (activa && !externa && es('admin', 'encargado', 'mecanico')) {
+    acciones.push(h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-trabajo/' + idMaquina) },
+      es('mecanico') ? '📝 Anotar un trabajo pendiente' : '🛠️ Pedir un trabajo en esta máquina'));
   }
   acciones.push(h('button', { class: 'btn btn-secundario', onclick: () => ir('historial/' + idMaquina) }, '📋 Ver historial'));
 
@@ -269,7 +270,8 @@ export function tarjetaIncidente(inc) {
     ] : null);
 }
 
-/** Repuestos típicos de la máquina (admin y mecánico pueden agregar; solo admin quita). */
+/** Repuestos típicos de la máquina. Solo el admin agrega y quita (05/12/2026: el mecánico no modifica nada;
+ *  los repuestos que usa quedan en la máquina solos). */
 function seccionCatalogo(idMaquina, catalogoInicial) {
   let catalogo = catalogoInicial || [];
   const caja = h('div', { class: 'tarjeta' });
@@ -277,7 +279,7 @@ function seccionCatalogo(idMaquina, catalogoInicial) {
   const dibujar = () => poner(caja,
     h('div', { class: 'fila' },
       h('h3', { class: 'crece', style: { margin: 0 } }, 'Repuestos típicos'),
-      h('button', { class: 'btn-link', onclick: agregar }, '+ Agregar')),
+      es('admin') ? h('button', { class: 'btn-link', onclick: agregar }, '+ Agregar') : null),
     catalogo.length
       ? h('ul', { class: 'lista' }, catalogo.map(r => h('li', { class: 'fila' },
           h('span', { class: 'crece' }, r.repuesto + (r.medida ? ' (' + r.medida + ')' : '')),

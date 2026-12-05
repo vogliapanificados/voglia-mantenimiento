@@ -42,6 +42,7 @@ export const ACCIONES_COLA = {
   terminarPreventivo: () => '✅ Terminar preventivo',
   posponerPreventivo: () => '📅 Posponer preventivo',
   cargarTotalDiario: () => '💰 Total del día',
+  pedirPago: (d) => '💵 Pedido de pago · ' + ((d.trabajos || []).length === 1 ? '1 trabajo' : (d.trabajos || []).length + ' trabajos'),
   cargarTrabajoElectrico: (d) => '⚡ Trabajo eléctrico · ' + (d.id_maquina ? nombreMaquina(d.id_maquina) : (d.sector || '') + (d.lugar ? ' · ' + d.lugar : ''))
 };
 

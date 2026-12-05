@@ -11,7 +11,9 @@ import { datosAlDia, es } from '../estado.js';
 import { ir } from '../app.js';
 
 // Los filtros se recuerdan mientras la app está abierta
-const filtros = { estado: 'abiertas', sector: '', id_maquina: '', tipo_falla: '', prioridad: '', causa: '', desde: '', hasta: '', texto: '' };
+// Filtros con los que abre la pantalla (app.js los usa para precargarla: tienen que ser iguales)
+export const FILTROS_FALLAS_INICIALES = Object.freeze({ estado: 'abiertas', sector: '', id_maquina: '', tipo_falla: '', prioridad: '', causa: '', desde: '', hasta: '', texto: '' });
+const filtros = { ...FILTROS_FALLAS_INICIALES };
 let verFiltros = false;
 
 export async function pantallaFallas(cont) {

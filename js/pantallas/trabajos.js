@@ -39,7 +39,8 @@ export async function pantallaTrabajos(cont) {
   const opciones = [['activos', 'Pendientes y en curso'], ['Terminado', 'Terminados'], ['Cancelado', 'Cancelados'], ['todos', 'Todos']];
 
   poner(cont,
-    es('admin', 'encargado') ? h('button', { class: 'btn', onclick: () => ir('pedir-trabajo') }, '+ Pedir un trabajo') : null,
+    es('admin', 'encargado') ? h('button', { class: 'btn', onclick: () => ir('pedir-trabajo') }, '+ Pedir un trabajo')
+      : es('mecanico') ? h('button', { class: 'btn', onclick: () => ir('pedir-trabajo') }, '📝 Anotar un trabajo pendiente') : null,
     h('div', { class: 'filtros' }, opciones.map(([v, t]) =>
       h('button', { class: 'filtro' + (filtro === v ? ' elegido' : ''), onclick: () => { filtro = v; ir('registro/trabajos'); } }, t))),
     lista.length ? lista.map(tarjetaTrabajo) : vacio(filtro === 'activos' ? '🟢 No hay trabajos pendientes.' : 'No hay trabajos.'));
@@ -74,7 +75,9 @@ export async function pantallaPedirTrabajo(cont, [idMaquina]) {
   maquina.addEventListener('change', mostrarLugar);
   mostrarLugar();
   const descripcion = h('textarea', { placeholder: 'Qué hay que hacer', maxlength: 2000 });
-  const urgencia = eleccionUrgencia('Normal');
+  const mecanico = es('mecanico');
+  // El mecánico anota algo que vio y no es urgente: por defecto "Cuando se pueda" (05/12/2026)
+  const urgencia = eleccionUrgencia(mecanico ? 'Cuando se pueda' : 'Normal');
 
   async function enviar(boton) {
     if (!maquina.value && !lugar.value.trim()) return aviso('Elegí la máquina o escribí dónde es.', 'error');
@@ -84,18 +87,20 @@ export async function pantallaPedirTrabajo(cont, [idMaquina]) {
         id_maquina: maquina.value || undefined, lugar: maquina.value ? undefined : lugar.value.trim(),
         descripcion: descripcion.value.trim(), urgencia: urgencia.valor()
       });
-      aviso(r.mensaje || 'Trabajo pedido.', 'ok', 6);
+      aviso(r.mensaje || (mecanico ? 'Trabajo anotado.' : 'Trabajo pedido.'), 'ok', 6);
       ir(idMaquina ? 'maquina/' + idMaquina : 'inicio');
     });
   }
 
   poner(cont,
-    h('p', { class: 'suave' }, 'Para pedirle al mecánico algo que no es una falla: instalar, fabricar, mejorar, mover una máquina…'),
+    h('p', { class: 'suave' }, mecanico
+      ? 'Para dejar anotado algo que hay que hacer más adelante (ej: revisando una máquina viste que hay que cambiar una cadena). Te va a aparecer en el Inicio.'
+      : 'Para pedirle al mecánico algo que no es una falla: instalar, fabricar, mejorar, mover una máquina…'),
     h('label', { class: 'campo' }, h('span', null, 'Máquina'), maquina),
     cajaLugar,
     h('label', { class: 'campo' }, h('span', null, 'Qué hay que hacer'), descripcion),
     h('h2', null, 'Urgencia'), urgencia.elemento,
-    h('button', { class: 'btn', onclick: (ev) => enviar(ev.currentTarget) }, 'Pedir trabajo'),
+    h('button', { class: 'btn', onclick: (ev) => enviar(ev.currentTarget) }, mecanico ? 'Anotar trabajo' : 'Pedir trabajo'),
     h('button', { class: 'btn btn-secundario', onclick: () => history.back() }, 'Cancelar'));
 }
 

@@ -2,7 +2,7 @@
  * ============================================================
  *  Voglia Mantenimiento — fotos.js
  *  - selectorFotos: botón para sacar o elegir hasta 3 fotos, que
- *    se achican en el celular (lado mayor 1280 px, JPEG) antes
+ *    se achican en el celular (lado mayor 1024 px, JPEG ~70 KB) antes
  *    de mandarlas, para que suban rápido con poca señal.
  *  - galeriaFotos: miniaturas de fotos ya guardadas; se piden al
  *    backend (verFoto) solo cuando se muestran.
@@ -11,8 +11,10 @@
 import { h, poner, aviso, abrirModal } from './ui.js';
 import { llamar } from './api.js';
 
-const LADO_MAXIMO = 1280;
-const CALIDAD = 0.72;
+// ~70 KB por foto (decidido con Juan el 05/12/2026: no llenar el Drive). Se ve bien una
+// pieza rota, una cadena o un rodamiento. Las de la ficha de la máquina usan NITIDA.
+const LADO_MAXIMO = 1024;
+const CALIDAD = 0.55;
 
 /** Fotos de la ficha de la máquina: más nítidas, para poder leer la chapa del motor. */
 export const NITIDA = { lado: 2000, calidad: 0.85 };

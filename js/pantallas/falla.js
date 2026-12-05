@@ -83,12 +83,16 @@ export async function pantallaFalla(cont, [idMaquina]) {
       h('p', { class: 'negrita' }, 'Esta máquina ya tiene una falla abierta'),
       h('p', null, 'Lo que cargues se agrega como nota a esa falla. Si elegís una prioridad más alta que la actual (',
         etiquetaPrioridad(inc.prioridad), '), la falla sube de prioridad.')) : null,
+    // 05/12/2026: la falla que carga el mecánico queda En reparación a su nombre
+    es('mecanico') && (!inc || inc.estado === 'En falla') ? h('div', { class: 'tarjeta', style: { background: 'var(--amarillo-claro)' } },
+      h('p', { class: 'negrita' }, '🔧 Al enviarla queda En reparación a tu nombre'),
+      h('p', null, 'Cuando termines, cerrala y anotá qué encontraste y qué repuestos usaste.')) : null,
     h('h2', null, 'Tipo de falla'), cajaCategorias,
     h('div', { style: { height: '8px' } }), cajaTipos,
     h('h2', null, 'Prioridad'), cajaPrioridad,
     h('h2', null, 'Descripción'), descripcion,
     h('h2', null, 'Fotos'), selector.elemento,
     h('div', { style: { height: '14px' } }),
-    h('button', { class: 'btn btn-rojo', onclick: (ev) => enviar(ev.currentTarget) }, inc ? 'Agregar nota y avisar' : 'Enviar falla y avisar'),
+    h('button', { class: 'btn btn-rojo', onclick: (ev) => enviar(ev.currentTarget) }, inc ? 'Agregar nota y avisar' : es('mecanico') ? 'Enviar y empezar a repararla' : 'Enviar falla y avisar'),
     h('button', { class: 'btn btn-secundario', onclick: () => history.back() }, 'Cancelar'));
 }

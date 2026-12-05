@@ -100,6 +100,10 @@ function inicioMecanico(d, recargar) {
   const enCurso = t.tareas.filter(x => x.grupo === 1);
   const paraHacer = t.tareas.filter(x => x.grupo !== 1);
   return [
+    // Lo que más usa, arriba y grande (Ariel: simple y rápido)
+    h('div', { class: 'fila-botones' },
+      h('button', { class: 'btn btn-rojo', onclick: () => ir('reportar') }, '⚠️ Cargar falla'),
+      h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-trabajo') }, '📝 Anotar trabajo')),
     h('p', { class: 'resumen-tareas' },
       plural(t.resumen.en_curso, 'en curso', 'en curso') + ' · ' + plural(t.resumen.fallas, 'falla', 'fallas') + ' · ' +
       plural(t.resumen.trabajos, 'trabajo', 'trabajos') + ' · ' + plural(t.resumen.preventivos || 0, 'preventivo', 'preventivos')),
@@ -112,7 +116,7 @@ function inicioMecanico(d, recargar) {
       t.proximos.map(x => tarjetaTarea(Object.assign({}, x, { grupo: 99 }), recargar))
     ] : null,
     h('div', { style: { height: '6px' } }),
-    h('button', { class: 'btn btn-secundario', onclick: () => ir('reportar') }, '⚠️ Reportar otra falla')
+    h('button', { class: 'btn btn-secundario', onclick: () => ir('cobros') }, '💵 Pedir pago')
   ];
 }
 

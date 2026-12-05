@@ -230,6 +230,8 @@ textarea { min-height: 110px; resize: vertical; }
 .menu a .icono { font-size: 24px; line-height: 1; }
 .menu a.activo { color: var(--primario); }
 .menu a.activo .icono { transform: scale(1.1); }
+.menu a:active { background: rgba(0, 84, 153, .08); }
+.menu a:active .icono { transform: scale(.9); }
 
 /* ---------- Avisos (toast) y modal ---------- */
 .avisos {
@@ -256,7 +258,8 @@ textarea { min-height: 110px; resize: vertical; }
 @media (min-width: 600px) { .modal { align-items: center; } .modal-caja { border-radius: 18px; } }
 
 /* ---------- Carga ---------- */
-.cargando-pantalla { display: flex; justify-content: center; padding: 60px 0; }
+.cargando-pantalla { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 60px 16px; text-align: center; }
+.cargando-texto { font-size: 18px; font-weight: 600; color: var(--texto-suave); margin: 0; }
 .spinner {
   width: 40px; height: 40px; border-radius: 50%;
   border: 4px solid var(--borde); border-top-color: var(--primario); animation: girar .8s linear infinite;
@@ -423,3 +426,9 @@ a.franja-item { text-decoration: underline; text-underline-offset: 3px; }
 .marco-foto .foto-grande { display: block; width: 100%; height: auto; max-height: none; }
 .marco-foto.ampliada { cursor: zoom-out; }
 .marco-foto.ampliada .foto-grande { width: 250%; max-width: none; }
+
+/* ---------- Pedir pago (mecánico) ---------- */
+.cobro-item { border: 2px solid transparent; }
+.cobro-item.elegido { border-color: var(--verde); background: var(--verde-claro); }
+.cobro-tilde { font-size: 26px; line-height: 1; margin-right: 8px; }
+.tarjeta.inactiva { opacity: .55; }

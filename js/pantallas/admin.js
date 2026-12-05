@@ -35,7 +35,7 @@ export async function pantallaAdmin(cont) {
 
     h('h2', null, 'Personas'),
     opcion('👥', 'Usuarios', 'Crear usuarios, cambiar PIN, desbloquear, dar de baja', 'admin/usuarios'),
-    opcion('💰', 'Pagos al mecánico', 'Totales diarios cargados y correcciones', 'admin/pagos'),
+    opcion('💰', 'Pagos', 'Cuenta del mecánico (pedidos de pago y lo que le pagaste) y trabajos del electricista', 'admin/pagos'),
 
     h('h2', null, 'Services'),
     opcion('🧰', 'Services técnicos', 'Empresas y técnicos que atienden las máquinas', 'admin/services'),
@@ -50,7 +50,9 @@ export async function pantallaAdmin(cont) {
 // ============================================================
 
 let rangoPagos = null;
-let personaPagos = 'mecanico'; // pestaña: 'mecanico' (totales diarios) | 'electricista' (cada trabajo con su valor)
+// pestaña: 'cuenta' (pedidos de pago y pagos del mecánico, desde 05/12/2026) | 'mecanico' (totales diarios viejos)
+//          | 'electricista' (cada trabajo con su valor)
+let personaPagos = 'cuenta';
 
 export async function pantallaPagos(cont) {
   if (!rangoPagos) rangoPagos = { desde: hoyISO().slice(0, 8) + '01', hasta: hoyISO() };
@@ -58,14 +60,20 @@ export async function pantallaPagos(cont) {
   const hasta = h('input', { type: 'date', value: rangoPagos.hasta });
   const cuerpo = h('div');
   const pestanas = h('div', { class: 'pestanas' });
-  const dibujarPestanas = () => poner(pestanas, [['mecanico', '🔧 Mecánico'], ['electricista', '⚡ Electricista']].map(([k, t]) =>
+  const filtros = h('div');
+  const dibujarPestanas = () => poner(pestanas, [['cuenta', '🔧 Mecánico'], ['electricista', '⚡ Electricista'], ['mecanico', 'Totales diarios (antes)']].map(([k, t]) =>
     h('button', { class: 'pestana' + (k === personaPagos ? ' elegida' : ''), onclick: () => { personaPagos = k; dibujarPestanas(); buscar(); } }, t)));
   dibujarPestanas();
 
   async function buscar() {
     rangoPagos = { desde: desde.value, hasta: hasta.value };
+    filtros.classList.toggle('oculto', personaPagos === 'cuenta');
     poner(cuerpo, cargando());
     try {
+      if (personaPagos === 'cuenta') {
+        await dibujarCuenta(cuerpo, buscar);
+        return;
+      }
       if (personaPagos === 'electricista') {
         const re = await llamar('listarTrabajosElectricos', rangoPagos);
         poner(cuerpo,
@@ -87,14 +95,142 @@ export async function pantallaPagos(cont) {
     }
   }
 
-  poner(cont,
-    pestanas,
+  poner(filtros,
     h('div', { class: 'opciones dos' },
       h('label', { class: 'campo', style: { margin: 0 } }, h('span', null, 'Desde'), desde),
       h('label', { class: 'campo', style: { margin: 0 } }, h('span', null, 'Hasta'), hasta)),
-    h('button', { class: 'btn btn-secundario', onclick: buscar }, 'Buscar'),
-    cuerpo);
+    h('button', { class: 'btn btn-secundario', onclick: buscar }, 'Buscar'));
+  poner(cont, pestanas, filtros, cuerpo);
   await buscar();
+}
+
+// ---------- Cuenta del mecánico (05/12/2026) ----------
+// Cada pedido de pago suma, cada pago o adelanto resta. Los pagos se aplican a los
+// pedidos del más viejo al más nuevo (eso da Pendiente / Pagado en parte / Pagado).
+
+const ICONO_TRABAJO = { reparacion: '🔧', trabajo: '🛠️', preventivo: '🔵' };
+const CLASE_COBRO = { 'Pendiente': 'prio-1', 'Pagado en parte': 'est-reparacion', 'Pagado': 'est-ok', 'Anulado': 'inactiva' };
+
+async function dibujarCuenta(cuerpo, recargar) {
+  const c = await llamar('cuentaMecanico');
+  const colorSaldo = c.saldo > 0.5 ? 'var(--naranja-claro)' : c.saldo < -0.5 ? 'var(--azul-claro)' : 'var(--verde-claro)';
+  const movimientos = c.pagos.map(p => h('div', { class: 'tarjeta' + (p.anulado === 'SI' ? ' inactiva' : '') },
+    h('div', { class: 'fila' },
+      h('span', { class: 'negrita crece' }, (p.tipo === 'Adelanto' ? '💸 Adelanto' : '💵 Pago') + ' · ' + fecha(p.fecha)),
+      h('b', { style: { fontSize: '18px', textDecoration: p.anulado === 'SI' ? 'line-through' : '' } }, '− ' + pesos(p.monto))),
+    p.observacion ? h('p', null, p.observacion) : null,
+    h('p', { class: 'suave chico' }, 'Cargó ' + p.cargado_por + ' · ' + fechaHora(p.fecha_carga) +
+      (p.anulado === 'SI' ? ' · ANULADO' + (p.motivo_anulacion ? ' (' + p.motivo_anulacion + ')' : '') : '')),
+    p.anulado === 'SI' ? null : h('button', { class: 'btn-link', style: { color: 'var(--rojo)' }, onclick: () => anularPagoMec(p, recargar) }, 'Anular')));
+
+  poner(cuerpo,
+    h('div', { class: 'tarjeta centro', style: { background: colorSaldo } },
+      h('p', { class: 'suave chico', style: { margin: 0 } }, 'Saldo con ' + (c.mecanicos[0] || 'el mecánico')),
+      h('p', { style: { fontSize: '26px', fontWeight: '700', margin: '4px 0' } },
+        c.saldo > 0.5 ? 'Le debés ' + pesos(c.saldo) : c.saldo < -0.5 ? 'A favor tuyo ' + pesos(-c.saldo) : 'Al día ($ 0)'),
+      h('p', { class: 'suave chico', style: { margin: 0 } }, 'Pedidos ' + pesos(c.total_pedidos) + ' − pagado ' + pesos(c.total_pagos))),
+    h('div', { class: 'fila-botones' },
+      h('button', { class: 'btn btn-verde', onclick: () => registrarPagoMec('Pago', c, recargar) }, '💵 Registrar pago'),
+      h('button', { class: 'btn btn-secundario', onclick: () => registrarPagoMec('Adelanto', c, recargar) }, '💸 Adelanto')),
+    h('h2', null, 'Pedidos de pago'),
+    c.pedidos.length ? c.pedidos.map(p => tarjetaPedidoPago(p, recargar)) : vacio('Todavía no pidió ningún pago.'),
+    h('h2', null, 'Pagos y adelantos'),
+    movimientos.length ? movimientos : vacio('Todavía no registraste pagos.'));
+}
+
+function tarjetaPedidoPago(p, recargar) {
+  const anulado = p.estado_cobro === 'Anulado';
+  const detalle = h('div', { class: 'oculto', style: { marginTop: '8px' } },
+    (p.trabajos || []).map(t => h('div', { class: 'chico', style: { marginBottom: '4px' } },
+      (ICONO_TRABAJO[t.tipo] || '•') + ' ' + t.maquina + (t.detalle ? ' — ' + t.detalle : '') + (t.fecha_trabajo ? ' (' + fecha(t.fecha_trabajo) + ')' : ''))),
+    p.observacion ? h('p', null, '📝 ' + p.observacion) : null,
+    p.editado_por ? h('p', { class: 'chico', style: { color: '#9a3412' } },
+      '✏️ Corregido por ' + p.editado_por + ' el ' + fechaHora(p.fecha_edicion) + ' (antes: ' + pesos(p.total_anterior) + ')') : null,
+    anulado ? h('p', { class: 'chico', style: { color: 'var(--rojo)' } }, 'Anulado por ' + p.anulado_por + (p.motivo_anulacion ? ': ' + p.motivo_anulacion : '')) : null,
+    anulado ? null : h('div', { class: 'fila-botones' },
+      h('button', { class: 'btn btn-chico btn-secundario', onclick: (ev) => { ev.stopPropagation(); corregirPedidoPago(p, recargar); } }, 'Corregir total'),
+      h('button', { class: 'btn btn-chico btn-secundario', style: { color: 'var(--rojo)' }, onclick: (ev) => { ev.stopPropagation(); anularPedidoPago(p, recargar); } }, 'Anular')));
+  return h('div', { class: 'tarjeta tarjeta-tocable', role: 'button', onclick: () => detalle.classList.toggle('oculto') },
+    h('div', { class: 'fila' },
+      h('span', { class: 'negrita crece' }, fecha(p.fecha) + ' · ' + (Number(p.cant_trabajos) === 1 ? '1 trabajo' : p.cant_trabajos + ' trabajos')),
+      h('b', { style: { fontSize: '18px', textDecoration: anulado ? 'line-through' : '' } }, pesos(p.total))),
+    h('div', { class: 'fila', style: { marginTop: '4px' } },
+      h('span', { class: 'etiqueta ' + (CLASE_COBRO[p.estado_cobro] || '') }, p.estado_cobro),
+      p.estado_cobro === 'Pagado en parte' ? h('span', { class: 'suave chico' }, 'pagado ' + pesos(p.pagado) + ' de ' + pesos(p.total)) : null,
+      h('span', { class: 'suave chico crece', style: { textAlign: 'right' } }, 'tocá para ver')),
+    detalle);
+}
+
+function campoMonto(valor) {
+  return h('input', {
+    type: 'text', inputmode: 'numeric', placeholder: '$ 0', autocomplete: 'off', value: valor ? Number(valor).toLocaleString('es-AR') : '',
+    style: { fontSize: '24px', fontWeight: '700', textAlign: 'center' },
+    oninput: (ev) => { const n = leerMonto(ev.target.value); ev.target.value = isNaN(n) ? '' : n.toLocaleString('es-AR', { maximumFractionDigits: 2 }); }
+  });
+}
+
+function registrarPagoMec(tipo, c, recargar) {
+  const monto = campoMonto(tipo === 'Pago' && c.saldo > 0 ? c.saldo : '');
+  const dia = h('input', { type: 'date', value: hoyISO() });
+  const obs = h('textarea', { maxlength: 500, placeholder: 'Ej: efectivo, transferencia…', style: { minHeight: '70px' } });
+  abrirModal(cerrar => [
+    h('h2', null, tipo === 'Pago' ? '💵 Registrar pago' : '💸 Registrar adelanto'),
+    h('p', { class: 'suave chico' }, tipo === 'Pago'
+      ? 'Poné lo que le pagaste de verdad: si es menos, el resto queda pendiente; si es más, queda a favor tuyo.'
+      : 'Plata que le adelantás sin pedido: queda a favor tuyo y se descuenta de sus próximos pedidos.'),
+    h('label', { class: 'campo' }, h('span', null, 'Monto ($)'), monto),
+    h('label', { class: 'campo' }, h('span', null, 'Fecha'), dia),
+    h('label', { class: 'campo' }, h('span', null, 'Observación'), obs),
+    h('button', {
+      class: 'btn btn-verde', onclick: (ev) => conBoton(ev.currentTarget, async () => {
+        const n = leerMonto(monto.value);
+        if (isNaN(n) || n <= 0) throw new Error('Escribí el monto.');
+        const r = await cargar('registrarPagoMecanico', { monto: n, tipo, fecha: dia.value, observacion: obs.value.trim(), mecanico: c.mecanicos[0] || '' });
+        aviso(r.mensaje, 'ok', 6);
+        cerrar();
+        recargar();
+      })
+    }, 'Guardar'),
+    h('button', { class: 'btn btn-secundario', onclick: cerrar }, 'Cancelar')]);
+}
+
+function corregirPedidoPago(p, recargar) {
+  const monto = campoMonto(p.total);
+  abrirModal(cerrar => [
+    h('h2', null, 'Corregir total del pedido'),
+    h('p', { class: 'suave chico' }, fecha(p.fecha) + ' · queda registrado el total anterior.'),
+    h('label', { class: 'campo' }, h('span', null, 'Total ($)'), monto),
+    h('button', {
+      class: 'btn', onclick: (ev) => conBoton(ev.currentTarget, async () => {
+        const n = leerMonto(monto.value);
+        if (isNaN(n) || n <= 0) throw new Error('Escribí un total válido.');
+        const r = await cargar('editarPedidoPago', { id_pedido_pago: p.id_pedido_pago, total: n });
+        aviso(r.mensaje, 'ok');
+        cerrar();
+        recargar();
+      })
+    }, 'Guardar corrección'),
+    h('button', { class: 'btn btn-secundario', onclick: cerrar }, 'Cancelar')]);
+}
+
+async function anularPedidoPago(p, recargar) {
+  const ok = await confirmar({ titulo: 'Anular pedido', texto: 'El pedido del ' + fecha(p.fecha) + ' (' + pesos(p.total) + ') deja de contar y sus trabajos vuelven a quedar para que los pida de nuevo.', si: 'Sí, anular', claseSi: 'btn btn-rojo' });
+  if (!ok) return;
+  try {
+    const r = await cargar('anularPedidoPago', { id_pedido_pago: p.id_pedido_pago, motivo: '' });
+    aviso(r.mensaje, 'ok');
+    recargar();
+  } catch (e) { avisoError(e); }
+}
+
+async function anularPagoMec(p, recargar) {
+  const ok = await confirmar({ titulo: 'Anular ' + p.tipo.toLowerCase(), texto: 'El ' + p.tipo.toLowerCase() + ' del ' + fecha(p.fecha) + ' (' + pesos(p.monto) + ') deja de contar en el saldo.', si: 'Sí, anular', claseSi: 'btn btn-rojo' });
+  if (!ok) return;
+  try {
+    const r = await cargar('anularPagoMecanico', { id_pago_hecho: p.id_pago_hecho, motivo: '' });
+    aviso(r.mensaje, 'ok');
+    recargar();
+  } catch (e) { avisoError(e); }
 }
 
 /** Un trabajo del electricista con su valor (solo admin) y "Corregir". */

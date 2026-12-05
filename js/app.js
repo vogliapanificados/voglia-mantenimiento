@@ -5,7 +5,7 @@
  *
  *  Organización (aprobada por Juan):
  *   🏠 Inicio (distinto por rol) · 🏭 Planta · 📋 Registro
- *   · 💰 Mi día (mecánico) · 📊 Indicadores (admin) · ⚙️ Más (admin)
+ *   · 💵 Pedir pago (mecánico) · 📊 Indicadores (admin) · ⚙️ Más (admin)
  *   · 👤 Yo (encargado y mecánico). Mismo orden para todos.
  * ============================================================
  */
@@ -13,9 +13,10 @@ import { h, poner, cargando, aviso } from './ui.js';
 import { estado, es, iniciarDesdeSesion, invalidarDatos } from './estado.js';
 import { MODO_PRUEBA } from './config.js';
 import { iniciarCola, contar } from './cola.js';
-import { marcarLecturasViejas } from './api.js';
+import { marcarLecturasViejas, precargar } from './api.js';
 import { cartelInstalar } from './instalar.js';
 import { pantallaPendientes } from './pantallas/pendientes.js';
+import { FILTROS_FALLAS_INICIALES } from './pantallas/fallas.js';
 import { pantallaTrabajoElectrico } from './pantallas/electricista.js';
 
 import { pantallaIngreso } from './pantallas/ingreso.js';
@@ -27,7 +28,7 @@ import { pantallaPlanta } from './pantallas/planta.js';
 import { pantallaFalla } from './pantallas/falla.js';
 import { pantallaPedido, pantallaCierre, pantallaCierreExterna } from './pantallas/reparacion.js';
 import { pantallaHistorial } from './pantallas/historial.js';
-import { pantallaTotal } from './pantallas/total.js';
+import { pantallaCobros } from './pantallas/cobros.js';
 import { pantallaCuenta } from './pantallas/cuenta.js';
 import { pantallaIndicadores } from './pantallas/indicadores.js';
 import { pantallaTrabajo, pantallaPedirTrabajo, pantallaPedidoTrabajo, pantallaTerminarTrabajo } from './pantallas/trabajos.js';
@@ -42,7 +43,7 @@ const TODOS = ['admin', 'encargado', 'mecanico'];
 const CON_ELEC = [...TODOS, 'electricista']; // el electricista (26/11/2026) entra solo a estas
 const ADMIN = ['admin'];
 const ADMIN_MEC = ['admin', 'mecanico'];
-const PIDEN = ['admin', 'encargado'];
+const PIDEN = TODOS; // el mecánico también deja trabajos pendientes (05/12/2026)
 
 /**
  * Rutas: patrón → pantalla.
@@ -75,7 +76,7 @@ const RUTAS = [
   { patron: /^pedido-trabajo\/([\w-]+)$/, titulo: 'Pedir repuestos', fn: pantallaPedidoTrabajo, roles: ADMIN_MEC, menu: 'inicio', volver: 'atras', form: true },
   { patron: /^terminar-trabajo\/([\w-]+)$/, titulo: 'Terminar trabajo', fn: pantallaTerminarTrabajo, roles: ADMIN_MEC, menu: 'inicio', volver: 'atras', form: true },
 
-  { patron: /^total$/, titulo: 'Mi día', fn: pantallaTotal, roles: ['mecanico'], menu: 'total' },
+  { patron: /^cobros$/, titulo: 'Pedir pago', fn: pantallaCobros, roles: ['mecanico'], menu: 'cobros' },
   { patron: /^tablero$/, titulo: 'Indicadores', fn: pantallaIndicadores, roles: ADMIN, menu: 'tablero' },
   { patron: /^cuenta$/, titulo: 'Mi cuenta', fn: pantallaCuenta, roles: CON_ELEC, menu: 'cuenta', volverAdmin: 'mas' },
   { patron: /^trabajo-electrico$/, titulo: 'Cargar un trabajo', fn: pantallaTrabajoElectrico, roles: ['electricista'], menu: 'inicio', volver: 'atras' },
@@ -83,7 +84,7 @@ const RUTAS = [
   { patron: /^pendientes$/, titulo: 'Cargas guardadas', fn: pantallaPendientes, roles: CON_ELEC, menu: 'inicio', volver: 'atras' },
 
   { patron: /^mas$/, titulo: 'Más', fn: pantallaAdmin, roles: ADMIN, menu: 'mas' },
-  { patron: /^admin\/pagos$/, titulo: 'Pagos al mecánico', fn: pantallaPagos, roles: ADMIN, menu: 'mas', volver: 'atras' },
+  { patron: /^admin\/pagos$/, titulo: 'Pagos', fn: pantallaPagos, roles: ADMIN, menu: 'mas', volver: 'atras' },
   { patron: /^admin\/usuarios$/, titulo: 'Usuarios', fn: pantallaUsuarios, roles: ADMIN, menu: 'mas', volver: 'mas' },
   { patron: /^admin\/maquinas$/, titulo: 'Máquinas (alta y baja)', fn: pantallaAdminMaquinas, roles: ADMIN, menu: 'mas', volver: 'mas' },
   { patron: /^admin\/preventivo$/, titulo: 'Plan preventivo', fn: pantallaPlanPreventivo, roles: ADMIN, menu: 'mas', volver: 'atras' },
@@ -98,7 +99,7 @@ const RUTAS = [
 /** Direcciones viejas → nuevas (por si quedó algún enlace guardado). */
 const REDIRECCIONES = {
   'tareas': 'inicio', 'fallas': 'registro/fallas', 'trabajos': 'registro/trabajos',
-  'admin': 'mas', 'admin/visitas': 'registro/services'
+  'admin': 'mas', 'admin/visitas': 'registro/services', 'total': 'cobros'
 };
 
 /** Pantalla de inicio (la misma ruta para todos: cada rol ve su Inicio). */
@@ -113,7 +114,7 @@ function itemsMenu() {
     { clave: 'planta', icono: '🏭', texto: 'Planta' },
     { clave: 'registro', icono: '📋', texto: es('electricista') ? 'Mis trabajos' : 'Registro' }
   ];
-  if (es('mecanico')) items.push({ clave: 'total', icono: '💰', texto: 'Mi día' });
+  if (es('mecanico')) items.push({ clave: 'cobros', icono: '💵', texto: 'Pedir pago' });
   if (es('admin')) {
     items.push({ clave: 'tablero', icono: '📊', texto: 'Indicadores' });
     items.push({ clave: 'mas', icono: '⚙️', texto: 'Más' });
@@ -196,7 +197,7 @@ async function mostrar(silencioso = false) {
     app.classList.add('sin-menu');
     pila.length = 0;
     poner(app, cargando());
-    await pantallaIngreso(app, () => { location.hash = '#/' + rutaInicio(); mostrar(); });
+    await pantallaIngreso(app, () => { location.hash = '#/' + rutaInicio(); mostrar(); precargarPantallas(); });
     return;
   }
 
@@ -358,6 +359,23 @@ if ('serviceWorker' in navigator && !MODO_PRUEBA) {
   window.addEventListener('hashchange', recargarSiSePuede);
 }
 
+// ---------- Precarga de las pantallas principales ----------
+// Apenas se entra (y cada vez que se vuelve a la app), se traen por detrás las lecturas
+// de las pantallas del menú, así después se abren sin esperar (decidido con Juan, 05/12/2026).
+function lecturasPrincipales() {
+  const lista = [['datosIniciales', {}], ['inicio', {}]];
+  if (es('electricista')) return lista.concat([['misTrabajosElectricos', {}]]);
+  lista.push(['listarFallas', { ...FILTROS_FALLAS_INICIALES }], ['listarTrabajos', { estado: 'activos' }]);
+  if (es('admin', 'mecanico')) lista.push(['listarStock', {}], ['listarPreventivos', {}]);
+  if (es('mecanico')) lista.push(['misCobros', {}]);
+  return lista;
+}
+function precargarPantallas() {
+  if (estado.usuario && navigator.onLine !== false) setTimeout(() => precargar(lecturasPrincipales()), 1500);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') precargarPantallas(); });
+window.addEventListener('online', precargarPantallas);
+
 // ---------- Arranque ----------
 
 window.addEventListener('hashchange', mostrar);
@@ -371,3 +389,4 @@ if (MODO_PRUEBA) console.info('Voglia Mantenimiento: modo prueba (backend simula
 iniciarCola();
 mostrar();
 dibujarFranja();
+precargarPantallas();

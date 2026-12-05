@@ -103,7 +103,10 @@ export async function llamarServidor(accion, datos = {}, opciones = {}) {
   if (!respuesta || respuesta.ok !== true) {
     const codigo = (respuesta && respuesta.codigo) || 'ERROR_INTERNO';
     const mensaje = (respuesta && respuesta.error) || 'Ocurrió un error. Probá de nuevo.';
-    if (codigo === 'SIN_SESION') {
+    // Solo si la sesión sigue siendo la misma con la que se pidió: un pedido de fondo
+    // (precarga) que vuelve después de "Cerrar sesión" o de que entró otra persona no la toca.
+    const actual = sesionGuardada();
+    if (codigo === 'SIN_SESION' && actual && actual.token === pedido.token) {
       borrarSesion();
       window.dispatchEvent(new CustomEvent('sesion-vencida', { detail: mensaje }));
     }
@@ -119,7 +122,7 @@ export async function llamarServidor(accion, datos = {}, opciones = {}) {
 const LECTURAS_GUARDABLES = new Set([
   'datosIniciales', 'inicio', 'misTareas', 'listarMaquinas', 'detalleMaquina', 'historialMaquina',
   'listarFallas', 'listarTrabajos', 'detalleTrabajo', 'listarPreventivos', 'detallePreventivo', 'listarStock',
-  'misTrabajosElectricos'
+  'misTrabajosElectricos', 'misCobros' // misCobros no trae montos (el backend no los manda al mecánico)
 ]);
 /** Pagos y costos nunca se guardan en el celular (decidido con Juan). */
 const CLAVES_PRIVADAS = /costo|precio|monto|pago|mano_obra|proveedor|valor/i; // valor: trabajos del electricista
@@ -228,6 +231,24 @@ export async function llamar(accion, datos = {}, opciones = {}) {
       return ajustarConCola(accion, datos, ficha, await colaPara(ini.fecha));
     }
     throw new ErrorApi('SIN_CONEXION', 'Sin conexión, y esta pantalla todavía no se había abierto con señal en este celular.');
+  }
+}
+
+/**
+ * Precarga por detrás (una tras otra) las lecturas de las pantallas principales, para
+ * que después se abran sin esperar. lista: [[accion, datos], ...] con los MISMOS datos
+ * que usa cada pantalla (si no, no se reconocen como la misma lectura).
+ * No vuelve a pedir lo que se trajo hace menos de 2 minutos.
+ */
+export async function precargar(lista) {
+  const inicial = sesionGuardada();
+  for (const [accion, datos] of lista) {
+    const s = sesionGuardada();
+    if (!s || !inicial || s.token !== inicial.token) return; // cerró sesión o entró otra persona
+    const clave = claveLectura(accion, datos);
+    const g = enMemoria.get(clave);
+    if (g && Date.now() - g.fecha < 2 * 60000) continue;
+    try { await traerYGuardar(accion, datos, clave); } catch (e) { if (e.codigo === 'SIN_CONEXION' || e.codigo === 'SIN_SESION') return; }
   }
 }
 

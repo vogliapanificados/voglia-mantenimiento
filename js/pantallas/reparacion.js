@@ -74,7 +74,7 @@ export async function pantallaCierre(cont, [idMaquina]) {
   const causa = campoCausa(datos.causas || []);
   const selector = selectorFotos({ texto: 'Fotos del trabajo terminado (opcionales)' });
   const usados = editorUsados([d.incidente.pedidos || [], d.catalogo], datos.stock);
-  const trabajo = h('textarea', { placeholder: 'Qué hiciste: qué se cambió, qué se ajustó, qué se revisó…', maxlength: 2000 });
+  const trabajo = h('textarea', { placeholder: 'Qué problema encontraste y qué hiciste. Ej: rodamiento roto, se cambió el rodamiento y se ajustó la cadena.', maxlength: 2000 });
 
   async function enviar(boton) {
     if (!trabajo.value.trim()) return aviso('Contá qué trabajo hiciste.', 'error');
@@ -100,7 +100,8 @@ export async function pantallaCierre(cont, [idMaquina]) {
   }
 
   poner(cont,
-    h('h2', null, 'Trabajo realizado'), trabajo,
+    h('h2', null, 'Problema encontrado y trabajo realizado'), trabajo,
+    h('p', { class: 'suave chico' }, 'Los repuestos que cargues abajo quedan anotados en la máquina.'),
     causa.elementos,
     usados.elementos,
     h('h2', null, 'Fotos'), selector.elemento,

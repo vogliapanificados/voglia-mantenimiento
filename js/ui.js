@@ -51,7 +51,16 @@ export function poner(el, ...hijos) {
   return el;
 }
 
-export const cargando = () => h('div', { class: 'cargando-pantalla' }, h('div', { class: 'spinner' }));
+/**
+ * Pantalla "Cargando…" (ruedita + texto). Si tarda más de 7 segundos, avisa que puede
+ * ser la señal, para que no parezca que la app no reacciona.
+ */
+export function cargando() {
+  const tarda = h('p', { class: 'suave chico oculto' }, 'Está tardando más de lo normal. Si no carga, revisá la señal.');
+  const caja = h('div', { class: 'cargando-pantalla' }, h('div', { class: 'spinner' }), h('p', { class: 'cargando-texto' }, 'Cargando…'), tarda);
+  setTimeout(() => { if (caja.isConnected) tarda.classList.remove('oculto'); }, 7000);
+  return caja;
+}
 export const vacio = (texto) => h('div', { class: 'vacio' }, texto);
 
 /** Fila "etiqueta ........ valor" */

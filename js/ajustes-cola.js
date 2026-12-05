@@ -9,20 +9,20 @@
  *  Solo cambia lo que se ve en el celular: lo que manda es la planilla.
  * ============================================================
  */
-import { estado } from './estado.js';
+import { estado, es } from './estado.js';
 
 const GRUPO_FALLA = { 'Máquina parada': 2, 'Funciona con problemas': 5, 'Leve': 8 };
 const RANGO_PRIORIDAD = { 'Máquina parada': 0, 'Funciona con problemas': 1, 'Leve': 2 };
 
 /** Arma, a partir de las cargas pendientes, qué le pasó a cada máquina / trabajo / preventivo. */
 function resumirCola(cola) {
-  const maq = {}, trab = {}, prev = {}, trabajosNuevos = [], electricos = [];
+  const maq = {}, trab = {}, prev = {}, trabajosNuevos = [], electricos = [], cobros = [];
   const yo = estado.usuario ? estado.usuario.nombre : '';
   const deMaq = (id) => (maq[id] = maq[id] || { ops: [] });
   cola.forEach((it) => {
     const d = it.datos || {};
     switch (it.accion) {
-      case 'cargarFalla': deMaq(d.id_maquina).ops.push({ tipo: 'falla', d, momento: it.momento, quien: yo }); break;
+      case 'cargarFalla': deMaq(d.id_maquina).ops.push({ tipo: 'falla', d, momento: it.momento, quien: yo, mecanico: es('mecanico') }); break;
       case 'iniciarReparacion': deMaq(d.id_maquina).ops.push({ tipo: 'iniciar', momento: it.momento, quien: yo }); break;
       case 'cerrarReparacion': deMaq(d.id_maquina).ops.push({ tipo: 'cerrar', momento: it.momento }); break;
       case 'pedirRepuestos': deMaq(d.id_maquina).ops.push({ tipo: 'pedido', items: d.items || [], momento: it.momento, quien: yo }); break;
@@ -33,10 +33,11 @@ function resumirCola(cola) {
       case 'posponerPreventivo': prev[d.id_tarea] = { estado: 'Pospuesto', proxima_fecha: d.nueva_fecha }; break;
       case 'pedirTrabajo': trabajosNuevos.push({ d, momento: it.momento, quien: yo }); break;
       case 'cargarTrabajoElectrico': electricos.push({ d, momento: it.momento, quien: yo }); break;
+      case 'pedirPago': cobros.push({ d, momento: it.momento }); break;
       default: break;
     }
   });
-  return { maq, trab, prev, trabajosNuevos, electricos };
+  return { maq, trab, prev, trabajosNuevos, electricos, cobros };
 }
 
 /** ¿Es la misma carga? (mismo texto y misma hora: el backend guarda la hora del celular) */
@@ -52,6 +53,7 @@ function aplicarOps(ops, estadoBase, incBase) {
       // Si los datos ya la traen (llegó a la planilla), no se suma de nuevo
       if (inc && (mismaCarga(inc.descripcion, inc.fecha_falla, op, op.d.descripcion) ||
         (inc.notas || []).some(n => mismaCarga(n.nota, n.fecha, op, op.d.descripcion)))) return;
+      // La falla que carga el mecánico pasa sola a "En reparación" a su nombre (igual que en el servidor)
       if (!inc) {
         est = 'En falla';
         inc = {
@@ -62,6 +64,10 @@ function aplicarOps(ops, estadoBase, incBase) {
       } else {
         inc.notas = (inc.notas || []).concat([{ nota: op.d.descripcion, tipo_falla: op.d.tipo_falla, prioridad: op.d.prioridad, cargado_por: op.quien, fecha: op.momento, fotos: [], _pendiente: true }]);
         if (RANGO_PRIORIDAD[op.d.prioridad] < RANGO_PRIORIDAD[inc.prioridad]) inc.prioridad = op.d.prioridad;
+      }
+      if (op.mecanico && est === 'En falla') {
+        est = 'En reparación';
+        Object.assign(inc, { estado: 'En reparación', inicio_reparacion: op.momento, mecanico: op.quien });
       }
     } else if (op.tipo === 'iniciar' && inc && est === 'En falla') {
       est = 'En reparación';
@@ -131,6 +137,17 @@ export function ajustarConCola(accion, params, datos, cola) {
       break;
     case 'misTrabajosElectricos':
       if (Array.isArray(r)) sumarElectricos(r, R);
+      break;
+    case 'misCobros':
+      // Pedido de pago todavía sin enviar: esos trabajos ya no están "para cobrar" y el pedido aparece (sin montos)
+      R.cobros.forEach((c) => {
+        const elegidos = new Set((c.d.trabajos || []).map(x => x.tipo + '|' + x.id));
+        const salen = (r.libres || []).filter(x => elegidos.has(x.tipo + '|' + x.id));
+        if (!salen.length) return; // ya llegó a la planilla
+        r.libres = r.libres.filter(x => !elegidos.has(x.tipo + '|' + x.id));
+        (r.pedidos = r.pedidos || []).unshift({ id: '', fecha: c.momento, cant_trabajos: salen.length, estado: 'Enviando…', observacion: c.d.observacion || '',
+          trabajos: salen.map(x => ({ tipo_texto: x.tipo_texto, maquina: x.maquina, detalle: x.detalle })), _pendiente: true });
+      });
       break;
     case 'inicio':
       ajustarInicio(r, R);
