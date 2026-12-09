@@ -226,7 +226,7 @@ export function etiquetaEstado(estado) {
   return h('span', { class: 'etiqueta ' + claseEstado(estado) }, estado);
 }
 
-export const ROLES = { admin: 'Administrador', supervisor: 'Encargado principal', encargado: 'Encargado', mecanico: 'Mecánico', electricista: 'Electricista' };
+export const ROLES = { admin: 'Administrador', supervisor: 'Encargado principal', encargado: 'Encargado', mecanico: 'Mecánico', electricista: 'Electricista', mantenimiento: 'Mantenimiento' };
 
 /** Quita tildes y pasa a minúsculas (para buscar). */
 export const normalizar = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

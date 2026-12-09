@@ -75,6 +75,12 @@ function dibujar(d) {
         masEsMalo: false, formato: (n) => n + ' puntos', ayuda: k.prev_a_tiempo + ' a tiempo · ' + k.prev_atrasados + ' atrasados · ' + k.prev_vencidos + ' vencidos' }),
       numeroGrande({ titulo: 'Pospuestos', valor: String(k.prev_pospuestos), actual: k.prev_pospuestos, anterior: a.prev_pospuestos })),
 
+    // ---------- Trabajos (09/12/2026: por rubro) ----------
+    h('h2', null, 'Trabajos'),
+    grafico({ titulo: 'Trabajos terminados por rubro', subtitulo: (k.trabajos_terminados || 0) + ' trabajo(s) terminados en el mes (no son fallas).',
+      items: (d.trabajos_rubro || []).map(x => ({ etiqueta: x.etiqueta, valor: x.valor, texto: x.valor + (x.tiempo_texto ? ' · ' + x.tiempo_texto : ''),
+        detalle: x.valor + ' trabajo(s)' + (x.tiempo_texto ? ' · ' + x.tiempo_texto + ' en total' : '') })) }),
+
     // ---------- Máquinas ----------
     h('h2', null, 'Máquinas'),
     grafico({ titulo: 'Las que más fallaron', subtitulo: 'Con el % acumulado: pocas máquinas suelen concentrar la mayoría de las fallas.',

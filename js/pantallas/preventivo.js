@@ -127,8 +127,8 @@ export async function pantallaPreventivo(cont, [idTarea]) {
   const recargar = () => ir('preventivo/' + idTarea);
   const acciones = [];
 
-  if (soloMira()) {
-    // Encargado principal: solo mira el preventivo (lo hace el mecánico)
+  if (soloMira() || es('mantenimiento')) {
+    // Encargado principal y empleados de mantenimiento: solo miran el preventivo (lo hace el mecánico)
   } else if (t.estado === 'En curso') {
     acciones.push(h('button', { class: 'btn btn-verde', onclick: () => ir('terminar-preventivo/' + idTarea) }, '✅ Terminar preventivo'));
   } else if (t.estado === 'Esperando reparación') {

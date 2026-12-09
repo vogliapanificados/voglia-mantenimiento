@@ -2,8 +2,7 @@
  * Repuestos, costos y stock.
  *  - Más › Repuestos y stock (solo admin), con pestañas:
  *      Pedidos (cargar precio y proveedor; "entra a stock"; "no se compró")
- *      · Stock (alta, ingresos, ajustes, movimientos) · Usados · Catálogo · Sugeridos
- *  - Registro › Stock (mecánico): qué hay y cuánto, sin precios.
+ *      · Usados · Catálogo · Sugeridos  (el Stock tiene su sección propia: pantallas/stock.js)
  *  - Encargado principal (supervisor, 05/12/2026): ve las mismas pestañas sin precios ni costos
  *    (el backend no se los manda) y sin los botones de cambiar.
  */
@@ -21,42 +20,19 @@ const esMaterial = (r) => r && r.clase === 'Material';
 const nombreC = (r) => (esMaterial(r) ? '🧰 ' : '') + nombre(r);
 
 // ============================================================
-//  Registro › Stock (mecánico; el admin lo ve en Más)
-// ============================================================
-
-export async function pantallaStockMecanico(cont) {
-  const lista = await llamar('listarStock');
-  let texto = '';
-  const caja = h('div');
-  const dibujar = () => {
-    const t = normalizar(texto);
-    const vis = lista.filter(s => !t || normalizar(nombre(s) + ' ' + s.ubicacion).includes(t));
-    poner(caja, vis.length ? vis.map(s => h('div', { class: 'tarjeta' },
-      h('div', { class: 'fila' }, h('span', { class: 'negrita crece' }, (esMaterial(s) ? '🧰 ' : '📦 ') + nombre(s)),
-        h('span', { class: 'etiqueta ' + (s.cantidad <= 0 ? 'prio-0' : s.bajo ? 'prio-1' : 'est-ok') }, 'Hay ' + cant(s))),
-      s.ubicacion ? h('div', { class: 'suave chico' }, '📍 ' + s.ubicacion) : null))
-      : vacio(lista.length ? 'No hay nada con ese nombre.' : 'Todavía no hay repuestos en stock.'));
-  };
-  dibujar();
-  poner(cont,
-    h('input', { type: 'search', placeholder: '🔍 Buscar repuesto o material…', oninput: (ev) => { texto = ev.target.value; dibujar(); } }),
-    h('p', { class: 'suave chico' }, 'Al cargar lo usado, elegí lo del stock y se descuenta solo. 🧰 = material.'),
-    caja);
-}
-
-// ============================================================
 //  Más › Repuestos y stock (admin)
 // ============================================================
 
 const PESTANAS = [
-  { clave: 'pedidos', texto: '🛒 Pedidos' }, { clave: 'stock', texto: '📦 Stock' }, { clave: 'usados', texto: '🔧 Usados' },
+  // El stock pasó a su propia sección del menú (09/12/2026)
+  { clave: 'pedidos', texto: '🛒 Pedidos' }, { clave: 'usados', texto: '🔧 Usados' },
   { clave: 'catalogo', texto: '📚 Catálogo' }, { clave: 'sugeridos', texto: '💡 Sugeridos' }
 ];
 
 export async function pantallaRepuestos(cont, [pedida]) {
   const clave = PESTANAS.some(p => p.clave === pedida) ? pedida : 'pedidos';
   const cuerpo = h('div');
-  const FN = { pedidos: vistaPedidos, stock: vistaStock, usados: vistaUsados, catalogo: vistaCatalogo, sugeridos: vistaSugeridos };
+  const FN = { pedidos: vistaPedidos, usados: vistaUsados, catalogo: vistaCatalogo, sugeridos: vistaSugeridos };
   await FN[clave](cuerpo);
   poner(cont,
     h('div', { class: 'pestanas pestanas-scroll' }, PESTANAS.map(p =>
@@ -135,74 +111,6 @@ function cargarPrecio(it, stock, proveedores, alCambiar) {
       })
     }, 'Guardar'),
     h('button', { class: 'btn btn-secundario', onclick: cerrar }, 'Cancelar')
-  ]);
-}
-
-// ---------- Stock ----------
-
-async function vistaStock(cont) {
-  const lista = await llamar('listarStock');
-  const recargar = () => { invalidarDatos(); ir('admin/repuestos/stock'); };
-  const activos = lista.filter(s => s.activo === 'SI');
-  const bajos = activos.filter(s => s.bajo);
-  poner(cont,
-    soloMira() ? null : h('button', { class: 'btn', onclick: () => editarStock(null, recargar) }, '+ Agregar al stock (repuesto o material)'),
-    soloMira() ? null : h('p', { class: 'suave chico' }, 'Solo se controla el stock de lo que agregues acá. Mirá "💡 Sugeridos" para saber qué conviene tener. 🧰 = material.'),
-    bajos.length ? [h('h2', null, '⚠️ Para reponer (' + bajos.length + ')'), bajos.map(s => tarjetaStock(s, recargar))] : null,
-    h('h2', null, 'En stock (' + activos.length + ')'),
-    activos.length ? activos.filter(s => !s.bajo).map(s => tarjetaStock(s, recargar)) : vacio('Todavía no hay repuestos en stock.'),
-    lista.some(s => s.activo !== 'SI') ? [h('h2', null, 'Dados de baja'), lista.filter(s => s.activo !== 'SI').map(s => tarjetaStock(s, recargar))] : null);
-}
-
-function tarjetaStock(s, recargar) {
-  const mira = soloMira();
-  return h(mira ? 'div' : 'button', { class: 'tarjeta' + (mira ? '' : ' tarjeta-tocable'), onclick: mira ? null : () => accionesStock(s, recargar) },
-    h('div', { class: 'fila' }, h('span', { class: 'negrita crece' }, (esMaterial(s) ? '🧰 ' : '📦 ') + nombre(s)),
-      h('span', { class: 'etiqueta ' + (s.activo !== 'SI' ? 'inactiva' : s.cantidad <= 0 ? 'prio-0' : s.bajo ? 'prio-1' : 'est-ok') }, 'Hay ' + cant(s))),
-    h('div', { class: 'suave chico' }, 'Mínimo: ' + s.minimo + (s.ubicacion ? ' · 📍 ' + s.ubicacion : '')));
-}
-
-function accionesStock(s, recargar) {
-  const mover = (tipo) => {
-    const n = h('input', { type: 'number', inputmode: 'decimal', min: 0, step: 'any' });
-    const nota = h('input', { type: 'text', maxlength: 300, placeholder: tipo === 'Ingreso' ? 'Ej: compra en mostrador' : 'Ej: inventario del mes' });
-    abrirModal(cerrar => [
-      h('h2', null, (tipo === 'Ingreso' ? 'Ingreso · ' : 'Ajuste · ') + nombre(s)),
-      h('p', { class: 'suave' }, tipo === 'Ingreso' ? 'Cuánto entra (se suma a lo que hay: ' + cant(s) + ').' : 'Cuánto hay realmente (contado). Hoy figura ' + cant(s) + '.'),
-      h('label', { class: 'campo' }, h('span', null, tipo === 'Ingreso' ? 'Cantidad que entra' : 'Cantidad real'), n),
-      h('label', { class: 'campo' }, h('span', null, 'Nota'), nota),
-      h('button', {
-        class: 'btn', onclick: (ev) => conBoton(ev.currentTarget, async () => {
-          const r = await cargar('moverStock', { id_stock: s.id_stock, tipo, cantidad: n.value, nota: nota.value.trim() });
-          aviso(r.mensaje, 'ok');
-          cerrar();
-          recargar();
-        })
-      }, 'Guardar'),
-      h('button', { class: 'btn btn-secundario', onclick: cerrar }, 'Cancelar')
-    ]);
-  };
-  const movimientos = async () => {
-    const lista = await llamar('movimientosStock', { id_stock: s.id_stock });
-    abrirModal(cerrar => [
-      h('h2', null, 'Movimientos · ' + nombre(s)),
-      lista.length ? h('ul', { class: 'lista' }, lista.map(m => h('li', null,
-        h('div', { class: 'fila' }, h('span', { class: 'crece' }, m.tipo + (m.origen && m.origen !== 'manual' ? ' (' + m.origen + ')' : '')),
-          h('b', null, (m.cantidad > 0 ? '+' : '') + m.cantidad + ' → ' + m.saldo)),
-        h('div', { class: 'suave chico' }, fechaHora(m.fecha) + ' · ' + m.usuario + (m.nota ? ' · ' + m.nota : ''))))) : vacio('Sin movimientos.'),
-      h('button', { class: 'btn btn-secundario', onclick: cerrar }, 'Cerrar')
-    ]);
-  };
-  abrirModal(cerrar => [
-    h('h2', null, '📦 ' + nombre(s)),
-    h('div', { class: 'tarjeta' }, dato('Hay', cant(s)), dato('Mínimo', String(s.minimo)), dato('Ubicación', s.ubicacion || '—')),
-    s.activo === 'SI' ? [
-      h('button', { class: 'btn', onclick: () => { cerrar(); mover('Ingreso'); } }, '➕ Registrar ingreso'),
-      h('button', { class: 'btn btn-secundario', onclick: () => { cerrar(); mover('Ajuste'); } }, '🔢 Ajustar (inventario)')
-    ] : null,
-    h('button', { class: 'btn btn-secundario', onclick: () => { cerrar(); movimientos(); } }, '📜 Ver movimientos'),
-    h('button', { class: 'btn btn-secundario', onclick: () => { cerrar(); editarStock(s, recargar); } }, '✏️ Editar'),
-    h('button', { class: 'btn btn-secundario', onclick: cerrar }, 'Cerrar')
   ]);
 }
 

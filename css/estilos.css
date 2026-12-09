@@ -231,6 +231,9 @@ textarea { min-height: 110px; resize: vertical; }
   text-decoration: none; color: var(--texto-suave); font-size: 12px; font-weight: 600;
 }
 .menu a .icono { font-size: 24px; line-height: 1; }
+.menu a { min-width: 0; white-space: nowrap; }
+.menu.seis a { font-size: 11px; letter-spacing: -.2px; }
+.menu.seis a .icono { font-size: 22px; }
 .menu a.activo { color: var(--primario); }
 .menu a.activo .icono { transform: scale(1.1); }
 .menu a:active { background: rgba(0, 84, 153, .08); }
@@ -325,6 +328,9 @@ body.con-plano-grande { overflow: hidden; }
 .zoom-botones.flotantes { position: absolute; right: 8px; bottom: 8px; }
 .girar-celular { display: none; margin: 6px 0 0; text-align: center; font-weight: 600; color: var(--texto-suave); }
 @media (orientation: portrait) { .plano-grande .girar-celular { display: block; } }
+
+/* Conteo de inventario (09/12/2026) */
+.conteo-cantidad { width: 92px; flex: none; text-align: right; font-size: 18px; }
 
 /* ---------- Fotos ---------- */
 .fotos { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }

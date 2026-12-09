@@ -29,9 +29,9 @@ export async function pantallaAdmin(cont) {
       h('h2', null, 'Máquinas y planta'),
       opcion('🏭', 'Máquinas', 'Todas las máquinas, con su ficha', 'admin/maquinas'),
       opcion('🔵', 'Plan preventivo', 'Tareas preventivas de cada máquina', 'admin/preventivo'),
-      opcion('📝', 'Listas', 'Sectores, tipos de falla, causas, materiales y tipos de máquina', 'admin/listas'),
+      opcion('📝', 'Listas', 'Sectores, tipos de falla, causas, materiales, rubros y tipos de máquina', 'admin/listas'),
       h('h2', null, 'Repuestos y compras'),
-      opcion('📦', 'Repuestos y stock', 'Pedidos, stock, usados, catálogo y sugeridos', 'admin/repuestos'),
+      opcion('🔩', 'Repuestos', 'Pedidos, usados, catálogo y sugeridos (el stock está en el menú de abajo)', 'admin/repuestos'),
       opcion('🏪', 'Proveedores', 'Casas de repuestos', 'admin/proveedores'),
       h('h2', null, 'Personas y services'),
       opcion('👥', 'Usuarios', 'Quiénes usan la app', 'admin/usuarios'),
@@ -44,11 +44,11 @@ export async function pantallaAdmin(cont) {
     h('h2', null, 'Máquinas y planta'),
     opcion('🏭', 'Máquinas', 'Alta, ficha técnica, sector y baja', 'admin/maquinas'),
     opcion('🔵', 'Plan preventivo', 'Tareas preventivas por máquina o por tipo', 'admin/preventivo'),
-    opcion('📝', 'Listas', 'Sectores, tipos de falla, causas, materiales y tipos de máquina', 'admin/listas'),
+    opcion('📝', 'Listas', 'Sectores, tipos de falla, causas, materiales, rubros y tipos de máquina', 'admin/listas'),
     h('p', { class: 'suave chico' }, 'Para cargar muchas máquinas juntas: pestaña Importar de la planilla y menú Voglia › Importar máquinas.'),
 
     h('h2', null, 'Repuestos y compras'),
-    opcion('📦', 'Repuestos y stock', 'Precios de los pedidos, stock, usados, catálogo y sugeridos', 'admin/repuestos'),
+    opcion('🔩', 'Repuestos', 'Precios de los pedidos, usados, catálogo y sugeridos (el stock está en el menú de abajo)', 'admin/repuestos'),
     opcion('🏪', 'Proveedores', 'Casas de repuestos', 'admin/proveedores'),
 
     h('h2', null, 'Personas'),
@@ -615,6 +615,7 @@ export async function pantallaListas(cont) {
       (datos.categorias_falla || []).map(cat => [h('h3', null, cat), lista((datos.fallas_por_categoria || {})[cat] || [])]),
       h('h2', null, 'Causas de falla'), lista(datos.causas || []),
       h('h2', null, '🧰 Materiales'), lista((datos.materiales || []).map(m => m.material + (m.medida ? ' (' + m.medida + ')' : ''))),
+      h('h2', null, '🛠️ Rubros de los trabajos'), lista(datos.rubros || []),
       h('h2', null, 'Tipos de máquina'), lista(datos.tipos_maquina));
   }
 
@@ -662,6 +663,15 @@ export async function pantallaListas(cont) {
         h('button', { class: 'btn-link', style: { color: 'var(--rojo)' }, onclick: () => quitar(texto, () => cargar('guardarMaterial', { id_material: m.id_material, material: m.material, medida: m.medida, activo: 'NO' })) }, 'Quitar'));
     }))),
     h('button', { class: 'btn btn-secundario', onclick: () => pedirTexto('Nuevo material', '', nuevo => cargar('guardarMaterial', { material: nuevo })) }, '+ Agregar material'),
+
+    // Rubros de los trabajos (09/12/2026): se elige uno en cada trabajo
+    h('h2', null, '🛠️ Rubros de los trabajos'),
+    h('p', { class: 'suave chico' }, 'Se elige uno al anotar o cargar cualquier trabajo (mecánica, albañilería, carpintería…). Sirve para filtrar y en Indicadores.'),
+    h('div', { class: 'tarjeta' }, h('ul', { class: 'lista' }, (datos.rubros || []).map(r => h('li', { class: 'fila' },
+      h('span', { class: 'crece' }, r),
+      h('button', { class: 'btn-link', onclick: () => pedirTexto('Cambiar nombre', r, nuevo => cargar('guardarRubro', { rubro: nuevo, rubro_anterior: r })) }, 'Editar'),
+      h('button', { class: 'btn-link', style: { color: 'var(--rojo)' }, onclick: () => quitar(r, () => cargar('guardarRubro', { rubro: r, activo: 'NO' })) }, 'Quitar'))))),
+    h('button', { class: 'btn btn-secundario', onclick: () => pedirTexto('Nuevo rubro', '', nuevo => cargar('guardarRubro', { rubro: nuevo })) }, '+ Agregar rubro'),
 
     h('h2', null, 'Tipos de máquina'),
     h('div', { class: 'tarjeta' }, h('ul', { class: 'lista' }, datos.tipos_maquina.map(t => h('li', { class: 'fila' },

@@ -2,6 +2,7 @@
  * Inicio: la primera pantalla, distinta para cada rol (organización aprobada por Juan).
  *  - Encargado: "Reportar una falla" / "Pedir un trabajo" + Ahora en la planta + Lo que reporté / pedí.
  *  - Mecánico: sus tareas (lo que está haciendo + para hacer, por urgencia) con los botones a mano.
+ *  - Mantenimiento (09/12/2026): como el mecánico pero solo trabajos (las fallas las repara el mecánico).
  *  - Admin: estado + Necesita tu atención + Tareas del equipo + acciones.
  *  - Encargado principal (supervisor): el mismo Inicio que el admin, sin los botones de hacer
  *    las tareas (solo Externas: llamar al service / registrar la visita) y sin montos.
@@ -26,6 +27,7 @@ export async function pantallaInicio(cont) {
   if (rol === 'electricista') return poner(cont, saludo, inicioElectricista(d));
   if (rol === 'encargado') return poner(cont, saludo, inicioEncargado(d));
   if (rol === 'mecanico') return poner(cont, saludo, inicioMecanico(d, recargar));
+  if (rol === 'mantenimiento') return poner(cont, saludo, inicioMantenimiento(d, recargar));
   return poner(cont, saludo, inicioAdmin(d, recargar));
 }
 
@@ -99,7 +101,9 @@ function inicioEncargado(d) {
 
 function inicioMecanico(d, recargar) {
   const t = d.tareas;
-  const enCurso = t.tareas.filter(x => x.grupo === 1);
+  // Lo que está haciendo él; lo que está haciendo un compañero va aparte (09/12/2026)
+  const enCurso = t.tareas.filter(x => x.grupo === 1 && !esDeOtro(x));
+  const deOtros = t.tareas.filter(x => x.grupo === 1 && esDeOtro(x));
   const paraHacer = t.tareas.filter(x => x.grupo !== 1);
   return [
     // Lo que más usa, arriba y grande (Ariel: simple y rápido)
@@ -113,6 +117,7 @@ function inicioMecanico(d, recargar) {
     enCurso.length ? [h('h2', null, 'Lo que estás haciendo'), enCurso.map(x => tarjetaTarea(x, recargar))] : null,
     h('h2', null, 'Para hacer'),
     paraHacer.length ? paraHacer.map(x => tarjetaTarea(x, recargar)) : vacio('🟢 No hay nada pendiente.'),
+    deOtros.length ? [h('h2', null, 'Lo están haciendo otros'), deOtros.map(x => tarjetaTarea(x, recargar))] : null,
     (t.proximos || []).length ? [
       h('h2', null, 'Esta semana'),
       h('p', { class: 'suave chico' }, 'Preventivos de los próximos días: los podés adelantar.'),
@@ -124,6 +129,32 @@ function inicioMecanico(d, recargar) {
 }
 
 const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
+
+/** Una tarea en curso que hace otra persona (no la puede terminar él). */
+const esDeOtro = (x) => x.mecanico && x.mecanico !== estado.usuario.nombre;
+
+// ---------- Empleados de mantenimiento (09/12/2026) ----------
+
+function inicioMantenimiento(d, recargar) {
+  const t = d.tareas;
+  const mios = t.tareas.filter(x => x.grupo === 1 && !esDeOtro(x));
+  const deOtros = t.tareas.filter(x => x.grupo === 1 && esDeOtro(x));
+  const paraHacer = t.tareas.filter(x => x.grupo !== 1);
+  return [
+    h('div', { class: 'fila-botones' },
+      h('button', { class: 'btn btn-rojo', onclick: () => ir('reportar') }, '⚠️ Reportar falla'),
+      h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-trabajo') }, '📝 Anotar trabajo')),
+    h('div', { class: 'fila-botones' },
+      h('button', { class: 'btn btn-secundario', onclick: () => ir('trabajo-hecho') }, '✅ Cargar trabajo hecho'),
+      h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-materiales') }, '🧰 Pedir materiales')),
+    h('p', { class: 'resumen-tareas' }, plural(mios.length, 'en curso', 'en curso') + ' · ' + plural(paraHacer.length, 'trabajo pendiente', 'trabajos pendientes')),
+    mios.length ? [h('h2', null, 'Lo que estás haciendo'), mios.map(x => tarjetaTarea(x, recargar))] : null,
+    h('h2', null, 'Trabajos para hacer'),
+    paraHacer.length ? paraHacer.map(x => tarjetaTarea(x, recargar)) : vacio('🟢 No hay trabajos pendientes.'),
+    deOtros.length ? [h('h2', null, 'Lo están haciendo otros'), deOtros.map(x => tarjetaTarea(x, recargar))] : null,
+    h('p', { class: 'suave chico' }, 'Las fallas las repara el mecánico. Si ves una, reportala con el botón rojo.')
+  ];
+}
 
 /**
  * Tarjeta de una tarea con sus botones (Empezar / Pedir repuestos / Cerrar o Terminar).
@@ -156,7 +187,9 @@ export function tarjetaTarea(x, recargar) {
   };
 
   let botones;
-  if (soloMira() && !(esFalla && x.externa)) {
+  if (enCurso && esDeOtro(x) && !soloMira() && estado.usuario.rol !== 'admin') {
+    botones = []; // lo está haciendo un compañero: solo se mira
+  } else if (soloMira() && !(esFalla && x.externa)) {
     // Encargado principal: mira las tareas del equipo; en una falla puede pedir repuestos
     botones = esFalla ? [boton('🛒 Pedir repuestos', 'btn-secundario', () => ir('pedido/' + x.id_maquina))] : [];
   } else if (esFalla && x.externa) {
@@ -177,10 +210,10 @@ export function tarjetaTarea(x, recargar) {
       h('span', { class: 'negrita crece' }, (esFalla ? (x.externa ? '🧰 ' : '⚠️ ') + x.maquina : '🛠️ ' + x.donde)), x._pendiente ? chipPendiente() : null,
       enCurso ? h('span', { class: 'etiqueta ' + (esFalla ? 'est-reparacion' : 'est-mant') }, esFalla ? 'En reparación' : 'En curso')
         : esFalla ? etiquetaPrioridad(x.prioridad) : etiquetaUrgencia(x.urgencia)),
-    h('div', { class: 'maquina-detalle' }, (esFalla ? x.tipo_falla + ' · ' : 'Trabajo: ') + x.descripcion),
+    h('div', { class: 'maquina-detalle' }, (esFalla ? x.tipo_falla + ' · ' : (x.rubro ? x.rubro + ': ' : 'Trabajo: ')) + x.descripcion),
     h('div', { class: 'suave chico', style: { marginTop: '4px' } },
       enCurso ? '🔧 ' + x.mecanico + ' · empezó ' + hace(x.inicio) : (esFalla ? 'Cargó ' : 'Pidió ') + x.cargado_por + ' · ' + hace(x.fecha)),
-    h('div', { class: 'fila-botones', style: { marginTop: '10px' } }, botones));
+    botones.length ? h('div', { class: 'fila-botones', style: { marginTop: '10px' } }, botones) : null);
 }
 
 /** Tarjeta de un preventivo en las tareas (Empezar / Terminar; "esperando reparación" sin botones). */

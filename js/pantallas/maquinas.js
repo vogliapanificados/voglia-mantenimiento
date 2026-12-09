@@ -144,9 +144,13 @@ export async function pantallaMaquina(cont, [idMaquina]) {
   if (activa && es('electricista')) {
     acciones.unshift(h('button', { class: 'btn btn-verde', onclick: () => ir('trabajo-electrico/' + idMaquina) }, '⚡ Cargar un trabajo en esta máquina'));
   }
-  if (activa && !externa && es('admin', 'encargado', 'mecanico', 'supervisor')) {
+  if (activa && !externa && es('admin', 'encargado', 'mecanico', 'supervisor', 'mantenimiento')) {
     acciones.push(h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-trabajo/' + idMaquina) },
-      es('mecanico') ? '📝 Anotar un trabajo pendiente' : '🛠️ Pedir un trabajo en esta máquina'));
+      es('mecanico', 'mantenimiento') ? '📝 Anotar un trabajo pendiente' : '🛠️ Pedir un trabajo en esta máquina'));
+  }
+  // Un trabajo que ya se hizo en esta máquina (09/12/2026)
+  if (activa && !externa && es('admin', 'mecanico', 'mantenimiento')) {
+    acciones.push(h('button', { class: 'btn btn-secundario', onclick: () => ir('trabajo-hecho/' + idMaquina) }, '✅ Cargar un trabajo ya hecho'));
   }
   acciones.push(h('button', { class: 'btn btn-secundario', onclick: () => ir('historial/' + idMaquina) }, '📋 Ver historial'));
 
@@ -160,7 +164,7 @@ export async function pantallaMaquina(cont, [idMaquina]) {
       (veTodo() ? '.' : '. Cargá la falla y Juan llama al service.')) : null,
     inc ? tarjetaIncidente(inc) : null,
     (d.trabajos || []).length ? [h('h2', null, 'Trabajos varios'), d.trabajos.map(tarjetaTrabajo)] : null,
-    (d.preventivos || []).length && es('admin', 'mecanico', 'supervisor') ? [h('h2', null, 'Preventivo'), d.preventivos.map(tarjetaPreventivo)] : null,
+    (d.preventivos || []).length && es('admin', 'mecanico', 'supervisor', 'mantenimiento') ? [h('h2', null, 'Preventivo'), d.preventivos.map(tarjetaPreventivo)] : null,
     acciones,
     seccionFotos(m, d.fotos_maquina || []),
     tarjetaFicha(m, d.service),

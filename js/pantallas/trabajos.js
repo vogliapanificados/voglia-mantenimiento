@@ -3,10 +3,14 @@
  * empezar, pedir repuestos y terminar.
  *  - Piden: admin y encargados. Hacen: mecánico y admin.
  *  - Editan/cancelan (solo Pendiente): quien lo pidió o el admin (lo decide el backend: puede_modificar).
+ *  - 09/12/2026: los empleados de mantenimiento anotan trabajos, hacen cualquiera pendiente y cargan
+ *    trabajos ya hechos. Cada trabajo lleva un rubro (Mecánica, Albañilería, Carpintería…) y puede
+ *    tener fotos al terminarlo. El que lo empezó es el único que lo termina (o Juan).
  */
 import { h, poner, vacio, dato, aviso, conBoton, confirmar, abrirModal, fechaHora, hace } from '../ui.js';
 import { llamar, cargar } from '../api.js';
-import { es, datosAlDia, invalidarDatos } from '../estado.js';
+import { es, estado, datosAlDia, invalidarDatos } from '../estado.js';
+import { selectorFotos, galeriaFotos } from '../fotos.js';
 import { ir, ponerTitulo } from '../app.js';
 import { etiquetaUrgencia } from './tareas.js';
 import { formularioPedido, editorUsados, nombreConMedida } from '../repuestos-ui.js';
@@ -28,22 +32,46 @@ function eleccionUrgencia(inicial) {
   return { elemento: caja, valor: () => valor };
 }
 
+/** Rubro del trabajo con botones (lista que arma Juan en Más › Listas). Devuelve { elemento, valor() }. */
+function eleccionRubro(rubros, inicial) {
+  let valor = inicial || '';
+  const caja = h('div', { class: 'opciones dos' });
+  const dibujar = () => poner(caja, rubros.map(r =>
+    h('button', { class: 'opcion' + (r === valor ? ' elegida' : ''), type: 'button', onclick: () => { valor = r; dibujar(); } }, r)));
+  dibujar();
+  return { elemento: caja, valor: () => valor };
+}
+
+/** Quiénes hacen trabajos. */
+const trabaja = () => es('admin', 'mecanico', 'mantenimiento');
+/** Lo hace otro (no se puede pedir repuestos ni terminar el trabajo de un compañero; Juan sí). */
+const loHaceOtro = (t) => !es('admin') && t.mecanico && t.mecanico !== estado.usuario.nombre;
+
 // ============================================================
 //  Lista
 // ============================================================
 
 let filtro = 'activos';
+let filtroRubro = '';
 
 export async function pantallaTrabajos(cont) {
-  const lista = await llamar('listarTrabajos', { estado: filtro });
+  const [lista, datos] = await Promise.all([llamar('listarTrabajos', { estado: filtro }), datosAlDia()]);
   const opciones = [['activos', 'Pendientes y en curso'], ['Terminado', 'Terminados'], ['Cancelado', 'Cancelados'], ['todos', 'Todos']];
+  const rubros = datos.rubros || [];
+  // El rubro se filtra en el celular (así no se pide otra vez la lista)
+  const vis = filtroRubro ? lista.filter(t => t.rubro === filtroRubro) : lista;
+  const selRubro = h('select', { onchange: (ev) => { filtroRubro = ev.target.value; ir('registro/trabajos'); } },
+    h('option', { value: '' }, 'Todos los rubros'),
+    rubros.map(r => h('option', { value: r, selected: r === filtroRubro }, r)));
 
   poner(cont,
     es('admin', 'encargado', 'supervisor') ? h('button', { class: 'btn', onclick: () => ir('pedir-trabajo') }, '+ Pedir un trabajo')
-      : es('mecanico') ? h('button', { class: 'btn', onclick: () => ir('pedir-trabajo') }, '📝 Anotar un trabajo pendiente') : null,
+      : es('mecanico', 'mantenimiento') ? h('button', { class: 'btn', onclick: () => ir('pedir-trabajo') }, '📝 Anotar un trabajo pendiente') : null,
+    trabaja() ? h('button', { class: 'btn btn-secundario', onclick: () => ir('trabajo-hecho') }, '✅ Cargar un trabajo ya hecho') : null,
     h('div', { class: 'filtros' }, opciones.map(([v, t]) =>
       h('button', { class: 'filtro' + (filtro === v ? ' elegido' : ''), onclick: () => { filtro = v; ir('registro/trabajos'); } }, t))),
-    lista.length ? lista.map(tarjetaTrabajo) : vacio(filtro === 'activos' ? '🟢 No hay trabajos pendientes.' : 'No hay trabajos.'));
+    rubros.length ? h('label', { class: 'campo' }, selRubro) : null,
+    vis.length ? vis.map(tarjetaTrabajo) : vacio(filtro === 'activos' ? '🟢 No hay trabajos pendientes.' : 'No hay trabajos.'));
 }
 
 export function tarjetaTrabajo(t) {
@@ -51,10 +79,10 @@ export function tarjetaTrabajo(t) {
     h('div', { class: 'fila' },
       h('span', { class: 'negrita crece' }, '🛠️ ' + t.donde),
       t.estado === 'Pendiente' ? etiquetaUrgencia(t.urgencia) : etiquetaEstadoTrabajo(t.estado)),
-    h('div', { class: 'maquina-detalle' }, t.descripcion),
+    h('div', { class: 'maquina-detalle' }, (t.rubro ? t.rubro + ' · ' : '') + t.descripcion),
     h('div', { class: 'suave chico', style: { marginTop: '4px' } },
       t.estado === 'En curso' ? '🔧 ' + t.mecanico + ' · empezó ' + hace(t.inicio)
-        : t.estado === 'Terminado' ? '✅ ' + t.mecanico + ' · ' + fechaHora(t.fin) + ' · llevó ' + t.tiempo_texto
+        : t.estado === 'Terminado' ? '✅ ' + t.mecanico + ' · ' + fechaHora(t.fin) + (t.tiempo_texto ? ' · llevó ' + t.tiempo_texto : '')
           : 'Pidió ' + t.pedido_por + ' · ' + hace(t.fecha_pedido)));
 }
 
@@ -75,17 +103,20 @@ export async function pantallaPedirTrabajo(cont, [idMaquina]) {
   maquina.addEventListener('change', mostrarLugar);
   mostrarLugar();
   const descripcion = h('textarea', { placeholder: 'Qué hay que hacer', maxlength: 2000 });
-  const mecanico = es('mecanico');
+  // El mecánico y los de mantenimiento anotan algo para no olvidarse (05/12 y 09/12/2026)
+  const mecanico = es('mecanico', 'mantenimiento');
   // El mecánico anota algo que vio y no es urgente: por defecto "Cuando se pueda" (05/12/2026)
-  const urgencia = eleccionUrgencia(mecanico ? 'Cuando se pueda' : 'Normal');
+  const urgencia = eleccionUrgencia(es('mecanico') ? 'Cuando se pueda' : 'Normal');
+  const rubro = eleccionRubro(datos.rubros || [], '');
 
   async function enviar(boton) {
     if (!maquina.value && !lugar.value.trim()) return aviso('Elegí la máquina o escribí dónde es.', 'error');
     if (!descripcion.value.trim()) return aviso('Contá qué hay que hacer.', 'error');
+    if ((datos.rubros || []).length && !rubro.valor()) return aviso('Elegí el rubro.', 'error');
     await conBoton(boton, async () => {
       const r = await cargar('pedirTrabajo', {
         id_maquina: maquina.value || undefined, lugar: maquina.value ? undefined : lugar.value.trim(),
-        descripcion: descripcion.value.trim(), urgencia: urgencia.valor()
+        descripcion: descripcion.value.trim(), urgencia: urgencia.valor(), rubro: rubro.valor() || undefined
       });
       aviso(r.mensaje || (mecanico ? 'Trabajo anotado.' : 'Trabajo pedido.'), 'ok', 6);
       ir(idMaquina ? 'maquina/' + idMaquina : 'inicio');
@@ -99,7 +130,9 @@ export async function pantallaPedirTrabajo(cont, [idMaquina]) {
     h('label', { class: 'campo' }, h('span', null, 'Máquina'), maquina),
     cajaLugar,
     h('label', { class: 'campo' }, h('span', null, 'Qué hay que hacer'), descripcion),
+    (datos.rubros || []).length ? [h('h2', null, 'Rubro'), rubro.elemento] : null,
     h('h2', null, 'Urgencia'), urgencia.elemento,
+    es('mantenimiento') ? h('p', { class: 'suave chico' }, 'A Juan le llega un aviso solo si es Urgente.') : null,
     h('button', { class: 'btn', onclick: (ev) => enviar(ev.currentTarget) }, mecanico ? 'Anotar trabajo' : 'Pedir trabajo'),
     h('button', { class: 'btn btn-secundario', onclick: () => history.back() }, 'Cancelar'));
 }
@@ -111,7 +144,7 @@ export async function pantallaPedirTrabajo(cont, [idMaquina]) {
 export async function pantallaTrabajo(cont, [idTrabajo]) {
   const t = await llamar('detalleTrabajo', { id_trabajo: idTrabajo });
   ponerTitulo('Trabajo · ' + t.donde);
-  const puedeHacer = es('admin', 'mecanico');
+  const puedeHacer = trabaja();
   const recargar = () => ir('trabajo/' + idTrabajo);
   const acciones = [];
 
@@ -134,7 +167,7 @@ export async function pantallaTrabajo(cont, [idTrabajo]) {
       }
     }, '🔧 Empezar trabajo'));
   }
-  if (puedeHacer && t.estado === 'En curso') {
+  if (puedeHacer && t.estado === 'En curso' && !loHaceOtro(t)) {
     acciones.push(h('button', { class: 'btn', onclick: () => ir('pedido-trabajo/' + idTrabajo) }, '🛒 Pedir repuestos'));
     acciones.push(h('button', { class: 'btn btn-verde', onclick: () => ir('terminar-trabajo/' + idTrabajo) }, '✅ Terminar trabajo'));
   }
@@ -169,15 +202,16 @@ export async function pantallaTrabajo(cont, [idTrabajo]) {
         t.estado === 'Pendiente' ? etiquetaUrgencia(t.urgencia) : etiquetaEstadoTrabajo(t.estado)),
       h('p', null, t.descripcion),
       dato('Estado', t.estado),
-      dato('Urgencia', t.urgencia),
-      dato('Pidió', t.pedido_por + ' · ' + fechaHora(t.fecha_pedido)),
+      dato('Urgencia', t.cargado_hecho === 'SI' ? '' : t.urgencia),
+      dato('Rubro', t.rubro || ''),
+      dato(t.cargado_hecho === 'SI' ? 'Cargó' : 'Pidió', t.pedido_por + ' · ' + fechaHora(t.fecha_pedido)),
       t.editado_por ? dato('Cambiado por', t.editado_por + ' · ' + fechaHora(t.fecha_edicion)) : null,
       t.mecanico ? dato('Lo hace', t.mecanico) : null,
       t.inicio ? dato('Empezó', fechaHora(t.inicio)) : null,
       t.fin ? dato('Terminó', fechaHora(t.fin)) : null,
       t.tiempo_texto ? dato('Tiempo', t.tiempo_texto) : null,
       t.cancelado_por ? dato('Cancelado por', t.cancelado_por + (t.motivo_cancelacion ? ' · ' + t.motivo_cancelacion : '')) : null),
-    t.trabajo_realizado ? [h('h2', null, 'Qué se hizo'), h('div', { class: 'tarjeta' }, t.trabajo_realizado)] : null,
+    t.trabajo_realizado ? [h('h2', null, 'Qué se hizo'), h('div', { class: 'tarjeta' }, t.trabajo_realizado, galeriaFotos(t.fotos))] : null,
     t.pedidos.length ? [h('h2', null, 'Pedidos (repuestos y materiales)'), h('div', { class: 'tarjeta' }, h('ul', { class: 'lista' }, t.pedidos.map(p =>
       h('li', null, (p.clase === 'Material' ? '🧰 ' : '') + p.cantidad + ' × ' + nombreConMedida(p) + (p.detalle ? ' — ' + p.detalle : ''),
         h('div', { class: 'suave chico' }, p.pedido_por + ' · ' + fechaHora(p.fecha))))))] : null,
@@ -187,17 +221,20 @@ export async function pantallaTrabajo(cont, [idTrabajo]) {
     acciones);
 }
 
-function editarTrabajo(t, alCambiar) {
+async function editarTrabajo(t, alCambiar) {
+  const datos = await datosAlDia();
   const descripcion = h('textarea', { maxlength: 2000 });
   descripcion.value = t.descripcion;
   const urgencia = eleccionUrgencia(t.urgencia);
+  const rubro = eleccionRubro(datos.rubros || [], t.rubro);
   abrirModal(cerrar => [
     h('h2', null, 'Cambiar trabajo'),
     h('label', { class: 'campo' }, h('span', null, 'Qué hay que hacer'), descripcion),
+    (datos.rubros || []).length ? [h('h3', null, 'Rubro'), rubro.elemento] : null,
     h('h3', null, 'Urgencia'), urgencia.elemento,
     h('button', {
       class: 'btn', onclick: (ev) => conBoton(ev.currentTarget, async () => {
-        await cargar('editarTrabajo', { id_trabajo: t.id_trabajo, descripcion: descripcion.value.trim(), urgencia: urgencia.valor() });
+        await cargar('editarTrabajo', { id_trabajo: t.id_trabajo, descripcion: descripcion.value.trim(), urgencia: urgencia.valor(), rubro: rubro.valor() || undefined });
         aviso('Trabajo actualizado.', 'ok');
         cerrar();
         alCambiar();
@@ -244,13 +281,14 @@ export async function pantallaTerminarTrabajo(cont, [idTrabajo]) {
   ponerTitulo('Terminar · ' + t.donde);
   const realizado = h('textarea', { placeholder: 'Qué hiciste', maxlength: 2000 });
   const usados = editorUsados([t.pedidos, t.catalogo], datos.stock, datos.materiales || []);
+  const selector = selectorFotos({ texto: 'Fotos del trabajo terminado (opcionales)' });
 
   async function enviar(boton) {
     if (!realizado.value.trim()) return aviso('Contá qué hiciste.', 'error');
     const ok = await confirmar({ titulo: 'Terminar trabajo', texto: '¿Terminaste "' + t.descripcion + '"?', si: 'Sí, terminé', claseSi: 'btn btn-verde' });
     if (!ok) return;
     await conBoton(boton, async () => {
-      const r = await cargar('terminarTrabajo', { id_trabajo: idTrabajo, trabajo_realizado: realizado.value.trim(), repuestos_usados: usados.leer() });
+      const r = await cargar('terminarTrabajo', { id_trabajo: idTrabajo, trabajo_realizado: realizado.value.trim(), repuestos_usados: usados.leer(), fotos: selector.fotos() });
       aviso(r.mensaje || 'Trabajo terminado.', 'ok', 6);
       invalidarDatos();
       ir('trabajo/' + idTrabajo);
@@ -261,7 +299,63 @@ export async function pantallaTerminarTrabajo(cont, [idTrabajo]) {
     h('div', { class: 'tarjeta' }, h('p', { class: 'negrita' }, t.descripcion), h('p', { class: 'suave chico' }, 'Empezó ' + hace(t.inicio) + ' · el tiempo se calcula solo')),
     h('h2', null, 'Qué hiciste'), realizado,
     usados.elementos,
+    h('h2', null, 'Fotos'), selector.elemento,
     h('div', { class: 'separador' }),
     h('button', { class: 'btn btn-verde', onclick: (ev) => enviar(ev.currentTarget) }, '✅ Terminar trabajo'),
     h('button', { class: 'btn btn-secundario', onclick: () => ir('trabajo/' + idTrabajo) }, 'Cancelar'));
+}
+
+// ============================================================
+//  Cargar un trabajo ya hecho (09/12/2026: mecánico, mantenimiento y admin)
+// ============================================================
+
+const TIEMPOS = [['', 'No sé / no importa'], ['15', '15 min'], ['30', '30 min'], ['45', '45 min'], ['60', '1 hora'], ['90', '1 h 30'],
+  ['120', '2 horas'], ['180', '3 horas'], ['240', '4 horas'], ['360', '6 horas'], ['480', 'Todo el día']];
+
+export async function pantallaTrabajoHecho(cont, [idMaquina]) {
+  const datos = await datosAlDia();
+  const maquinas = datos.maquinas.filter(m => m.activa === 'SI' && m.sector !== 'Externas')
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+  const maquina = h('select', null,
+    h('option', { value: '' }, 'No es sobre una máquina'),
+    maquinas.map(m => h('option', { value: m.id_maquina, selected: m.id_maquina === idMaquina }, m.nombre)));
+  const lugar = h('input', { type: 'text', placeholder: 'Ej: Baño, vestuario, techo, depósito…', maxlength: 120 });
+  const cajaLugar = h('label', { class: 'campo' }, h('span', null, '¿Dónde?'), lugar);
+  const mostrarLugar = () => cajaLugar.classList.toggle('oculto', !!maquina.value);
+  maquina.addEventListener('change', mostrarLugar);
+  mostrarLugar();
+  const rubro = eleccionRubro(datos.rubros || [], '');
+  const realizado = h('textarea', { placeholder: 'Qué hiciste', maxlength: 2000 });
+  const tiempo = h('select', null, TIEMPOS.map(([v, t]) => h('option', { value: v }, t)));
+  const usados = editorUsados([], datos.stock || [], datos.materiales || []);
+  const selector = selectorFotos({ texto: 'Fotos del trabajo (opcionales)' });
+
+  async function enviar(boton) {
+    if (!maquina.value && !lugar.value.trim()) return aviso('Elegí la máquina o escribí dónde fue.', 'error');
+    if (!rubro.valor()) return aviso('Elegí el rubro.', 'error');
+    if (!realizado.value.trim()) return aviso('Contá qué hiciste.', 'error');
+    await conBoton(boton, async () => {
+      const r = await cargar('cargarTrabajoHecho', {
+        id_maquina: maquina.value || undefined, lugar: maquina.value ? undefined : lugar.value.trim(),
+        rubro: rubro.valor(), trabajo_realizado: realizado.value.trim(), minutos: tiempo.value ? Number(tiempo.value) : undefined,
+        repuestos_usados: usados.leer(), fotos: selector.fotos()
+      });
+      aviso(r.mensaje || 'Trabajo cargado.', 'ok', 6);
+      invalidarDatos();
+      ir(idMaquina ? 'maquina/' + idMaquina : 'inicio');
+    });
+  }
+
+  poner(cont,
+    h('p', { class: 'suave' }, 'Para anotar algo que ya hiciste y no estaba en la lista de pendientes. Le llega el aviso a Juan.'),
+    h('label', { class: 'campo' }, h('span', null, 'Máquina'), maquina),
+    cajaLugar,
+    h('h2', null, 'Rubro'), rubro.elemento,
+    h('h2', null, 'Qué hiciste'), realizado,
+    h('label', { class: 'campo' }, h('span', null, '¿Cuánto tardaste?'), tiempo),
+    usados.elementos,
+    h('h2', null, 'Fotos'), selector.elemento,
+    h('div', { class: 'separador' }),
+    h('button', { class: 'btn btn-verde', onclick: (ev) => enviar(ev.currentTarget) }, '✅ Cargar trabajo'),
+    h('button', { class: 'btn btn-secundario', onclick: () => history.back() }, 'Cancelar'));
 }

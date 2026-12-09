@@ -122,7 +122,7 @@ export async function llamarServidor(accion, datos = {}, opciones = {}) {
 const LECTURAS_GUARDABLES = new Set([
   'datosIniciales', 'inicio', 'misTareas', 'listarMaquinas', 'detalleMaquina', 'historialMaquina',
   'listarFallas', 'listarTrabajos', 'detalleTrabajo', 'listarPreventivos', 'detallePreventivo', 'listarStock',
-  'misTrabajosElectricos', 'misCobros' // misCobros no trae montos (el backend no los manda al mecánico)
+  'movimientosStock', 'misTrabajosElectricos', 'misCobros' // misCobros no trae montos (el backend no los manda al mecánico)
 ]);
 /** Pagos y costos nunca se guardan en el celular (decidido con Juan). */
 const CLAVES_PRIVADAS = /costo|precio|monto|pago|mano_obra|proveedor|valor/i; // valor: trabajos del electricista
