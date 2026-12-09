@@ -7,7 +7,8 @@
  */
 import { h, poner, aviso, conBoton, confirmar } from '../ui.js';
 import { llamar, cargar } from '../api.js';
-import { invalidarDatos, datosAlDia, soloMira } from '../estado.js';
+import { invalidarDatos, datosAlDia, soloMira, es } from '../estado.js';
+import { campoValorElectrico } from './electricista.js';
 import { ir, ponerTitulo } from '../app.js';
 import { selectorFotos } from '../fotos.js';
 import { formularioPedido, editorUsados } from '../repuestos-ui.js';
@@ -103,12 +104,15 @@ export async function pantallaCierre(cont, [idMaquina]) {
   const selector = selectorFotos({ texto: 'Fotos del trabajo terminado (opcionales)' });
   const usados = editorUsados([d.incidente.pedidos || [], d.catalogo], datos.stock, datos.materiales || []);
   const trabajo = h('textarea', { placeholder: 'Qué problema encontraste y qué hiciste. Ej: rodamiento roto, se cambió el rodamiento y se ajustó la cadena.', maxlength: 2000 });
+  // El electricista carga el valor de su trabajo al cerrar (09/12/2026)
+  const valor = es('electricista') ? campoValorElectrico() : null;
 
   async function enviar(boton) {
     if (!trabajo.value.trim()) return aviso('Contá qué trabajo hiciste.', 'error');
     if (!causa.leer().causa) return aviso('Elegí por qué falló.', 'error');
+    if (valor && !valor.valido()) return aviso('Escribí el valor de tu trabajo.', 'error');
     const lista = usados.leer();
-    const ok = await confirmar({
+    const ok = valor ? await valor.confirmar('Cerrar reparación', d.maquina.nombre + ' quedó funcionando', 'Sí, funciona', 'btn btn-verde') : await confirmar({
       titulo: 'Cerrar reparación',
       texto: lista.length
         ? '¿Confirmás que ' + d.maquina.nombre + ' quedó funcionando? Se registran ' + lista.length + ' repuesto(s) usado(s).'
@@ -120,7 +124,7 @@ export async function pantallaCierre(cont, [idMaquina]) {
     await conBoton(boton, async () => {
       const r = await cargar('cerrarReparacion', Object.assign({
         id_maquina: idMaquina, trabajo_realizado: trabajo.value.trim(), repuestos_usados: lista, fotos: selector.fotos()
-      }, causa.leer()));
+      }, causa.leer(), valor ? { valor: valor.leer() } : {}));
       aviso(r.mensaje || 'Reparación cerrada.', 'ok', 7);
       invalidarDatos();
       ir('maquina/' + idMaquina);
@@ -133,6 +137,7 @@ export async function pantallaCierre(cont, [idMaquina]) {
     causa.elementos,
     usados.elementos,
     h('h2', null, 'Fotos'), selector.elemento,
+    valor ? valor.elementos : null,
     h('div', { class: 'separador' }),
     h('button', { class: 'btn btn-verde', onclick: (ev) => enviar(ev.currentTarget) }, '✅ Cerrar reparación'),
     h('button', { class: 'btn btn-secundario', onclick: () => ir('maquina/' + idMaquina) }, 'Cancelar'));

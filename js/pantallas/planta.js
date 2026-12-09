@@ -13,6 +13,7 @@ import { es, recargarDatos, invalidarDatos } from '../estado.js';
 import { ir } from '../app.js';
 import { PLANO, recorteDeSector, salaDeSector, viewBoxVista } from '../datos/planos.js';
 import { tarjetaMaquina } from './maquinas.js';
+import { rutaMaquinaElectricista } from './electricista.js';
 import { dibujoMaquina, normalizar } from '../datos/dibujos-maquinas.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -83,7 +84,7 @@ function volverDeGrande() {
  * completa (antes se salía primero y a veces el plano se achicaba sin entrar).
  */
 function abrirMaquina(id) {
-  const ruta = (es('electricista') ? 'trabajo-electrico/' : 'maquina/') + id;
+  const ruta = es('electricista') ? rutaMaquinaElectricista(id) : 'maquina/' + id;
   cargandoEncima();
   const desdeGrande = planoGrande;
   planoGrande = false;

@@ -24,7 +24,7 @@ export async function pantallaInicio(cont) {
   const recargar = () => ir('inicio');
   const saludo = h('p', { class: 'saludo' }, saludoDelDia() + ', ' + estado.usuario.nombre.split(' ')[0]);
 
-  if (rol === 'electricista') return poner(cont, saludo, inicioElectricista(d));
+  if (rol === 'electricista') return poner(cont, saludo, inicioElectricista(d, seccionesTareas(d, recargar, 'Para hacer')));
   if (rol === 'encargado') return poner(cont, saludo, inicioEncargado(d));
   if (rol === 'mecanico') return poner(cont, saludo, inicioMecanico(d, recargar));
   if (rol === 'mantenimiento') return poner(cont, saludo, inicioMantenimiento(d, recargar));
@@ -133,6 +133,21 @@ const plural = (n, uno, varios) => n + ' ' + (n === 1 ? uno : varios);
 /** Una tarea en curso que hace otra persona (no la puede terminar él). */
 const esDeOtro = (x) => x.mecanico && x.mecanico !== estado.usuario.nombre;
 
+/** "Lo que estás haciendo" / "Para hacer" / "Lo están haciendo otros" (electricista, 09/12/2026). */
+function seccionesTareas(d, recargar, tituloPendientes) {
+  const t = d.tareas;
+  if (!t) return null;
+  const mios = t.tareas.filter(x => x.grupo === 1 && !esDeOtro(x));
+  const deOtros = t.tareas.filter(x => x.grupo === 1 && esDeOtro(x));
+  const paraHacer = t.tareas.filter(x => x.grupo !== 1);
+  return [
+    mios.length ? [h('h2', null, 'Lo que estás haciendo'), mios.map(x => tarjetaTarea(x, recargar))] : null,
+    h('h2', null, tituloPendientes),
+    paraHacer.length ? paraHacer.map(x => tarjetaTarea(x, recargar)) : vacio('🟢 No hay fallas eléctricas ni trabajos de electricidad pendientes.'),
+    deOtros.length ? [h('h2', null, 'Lo están haciendo otros'), deOtros.map(x => tarjetaTarea(x, recargar))] : null
+  ];
+}
+
 // ---------- Empleados de mantenimiento (09/12/2026) ----------
 
 function inicioMantenimiento(d, recargar) {
@@ -147,12 +162,12 @@ function inicioMantenimiento(d, recargar) {
     h('div', { class: 'fila-botones' },
       h('button', { class: 'btn btn-secundario', onclick: () => ir('trabajo-hecho') }, '✅ Cargar trabajo hecho'),
       h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-materiales') }, '🧰 Pedir materiales')),
-    h('p', { class: 'resumen-tareas' }, plural(mios.length, 'en curso', 'en curso') + ' · ' + plural(paraHacer.length, 'trabajo pendiente', 'trabajos pendientes')),
+    h('p', { class: 'resumen-tareas' }, plural(mios.length, 'en curso', 'en curso') + ' · ' + plural(paraHacer.length, 'pendiente', 'pendientes')),
     mios.length ? [h('h2', null, 'Lo que estás haciendo'), mios.map(x => tarjetaTarea(x, recargar))] : null,
-    h('h2', null, 'Trabajos para hacer'),
-    paraHacer.length ? paraHacer.map(x => tarjetaTarea(x, recargar)) : vacio('🟢 No hay trabajos pendientes.'),
+    h('h2', null, 'Para hacer'),
+    paraHacer.length ? paraHacer.map(x => tarjetaTarea(x, recargar)) : vacio('🟢 No hay nada pendiente.'),
     deOtros.length ? [h('h2', null, 'Lo están haciendo otros'), deOtros.map(x => tarjetaTarea(x, recargar))] : null,
-    h('p', { class: 'suave chico' }, 'Las fallas las repara el mecánico. Si ves una, reportala con el botón rojo.')
+    h('p', { class: 'suave chico' }, 'Las fallas también las podés tomar vos (tocá "Empezar"); si no, las repara Ariel.')
   ];
 }
 

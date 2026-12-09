@@ -16,6 +16,12 @@ import { pantallaMisTrabajos } from './electricista.js';
 const CLAVE_PESTANA = 'voglia_registro_pestana';
 
 function pestanas() {
+  // Electricista (09/12/2026): fallas eléctricas, trabajos de Electricidad y sus trabajos (sin valor)
+  if (es('electricista')) return [
+    { clave: 'fallas', texto: '⚡ Fallas', fn: pantallaFallas },
+    { clave: 'trabajos', texto: '🛠️ Trabajos', fn: pantallaTrabajos },
+    { clave: 'mios', texto: '📋 Mis trabajos', fn: pantallaMisTrabajos }
+  ];
   const lista = [
     { clave: 'fallas', texto: '⚠️ Fallas', fn: pantallaFallas },
     { clave: 'trabajos', texto: '🛠️ Trabajos', fn: pantallaTrabajos }
@@ -26,8 +32,6 @@ function pestanas() {
 }
 
 export async function pantallaRegistro(cont, [pedida]) {
-  // El electricista solo ve sus trabajos (sin el valor)
-  if (es('electricista')) return pantallaMisTrabajos(cont);
   const lista = pestanas();
   let clave = pedida || sessionStorage.getItem(CLAVE_PESTANA) || 'fallas';
   if (!lista.some(p => p.clave === clave)) clave = 'fallas';

@@ -15,6 +15,8 @@ import { galeriaFotos, galeriaFotosMaquina, selectorFotos, NITIDA } from '../fot
 import { tarjetaTrabajo } from './trabajos.js';
 import { marcarReciente } from './reportar.js';
 import { tarjetaPreventivo } from './preventivo.js';
+import { rutaMaquinaElectricista } from './electricista.js';
+import { estado as estadoApp } from '../estado.js';
 
 // Se recuerdan entre visitas a la pantalla
 let textoBuscado = '';
@@ -78,7 +80,7 @@ function ordenEstado(m) {
 
 export function tarjetaMaquina(m) {
   const inc = m.incidente;
-  return h('button', { class: 'tarjeta tarjeta-tocable maquina ' + claseEstado(m.estado), onclick: () => ir((es('electricista') ? 'trabajo-electrico/' : 'maquina/') + m.id_maquina) },
+  return h('button', { class: 'tarjeta tarjeta-tocable maquina ' + claseEstado(m.estado), onclick: () => ir(es('electricista') ? rutaMaquinaElectricista(m.id_maquina, m.estado) : 'maquina/' + m.id_maquina) },
     h('div', { class: 'fila' },
       h('div', { class: 'maquina-nombre crece' }, m.nombre),
       h('span', { class: 'etiqueta etiqueta-estado' }, m.estado === 'Funcionando normalmente' ? 'Funcionando' : m.estado)),
@@ -103,7 +105,11 @@ export async function pantallaMaquina(cont, [idMaquina]) {
   const activa = m.activa === 'SI';
   const externa = m.sector === 'Externas'; // la atiende un service: solo el admin la gestiona
   // Externas: admin y encargado principal (llamar al service / registrar la visita)
-  const puedeReparar = externa ? es('admin', 'supervisor') : es('admin', 'mecanico');
+  // 09/12/2026: también los de mantenimiento (cualquier falla) y el electricista (solo las eléctricas)
+  const puedeReparar = externa ? es('admin', 'supervisor')
+    : es('admin', 'mecanico', 'mantenimiento') || (es('electricista') && !!(inc && inc.es_electrica));
+  // La reparación que hace otro la cierra él (o Juan / el mecánico)
+  const deOtro = !!(inc && inc.mecanico && inc.mecanico !== estadoApp.usuario.nombre) && !es('admin', 'mecanico');
   const recargar = () => { invalidarDatos(); ir('maquina/' + idMaquina); };
 
   const acciones = [];
@@ -130,7 +136,7 @@ export async function pantallaMaquina(cont, [idMaquina]) {
       }
       if (puedeReparar && m.estado === 'En reparación' && externa) {
         acciones.push(h('button', { class: 'btn btn-verde', onclick: () => ir('cierre-externa/' + idMaquina) }, '✅ Registrar visita y cerrar'));
-      } else if (puedeReparar && m.estado === 'En reparación') {
+      } else if (puedeReparar && m.estado === 'En reparación' && !deOtro) {
         acciones.push(h('button', { class: 'btn', onclick: () => ir('pedido/' + idMaquina) }, '🛒 Pedir repuestos'));
         acciones.push(h('button', { class: 'btn btn-verde', onclick: () => ir('cierre/' + idMaquina) }, '✅ Cerrar reparación'));
       }
@@ -144,9 +150,9 @@ export async function pantallaMaquina(cont, [idMaquina]) {
   if (activa && es('electricista')) {
     acciones.unshift(h('button', { class: 'btn btn-verde', onclick: () => ir('trabajo-electrico/' + idMaquina) }, '⚡ Cargar un trabajo en esta máquina'));
   }
-  if (activa && !externa && es('admin', 'encargado', 'mecanico', 'supervisor', 'mantenimiento')) {
+  if (activa && !externa && es('admin', 'encargado', 'mecanico', 'supervisor', 'mantenimiento', 'electricista')) {
     acciones.push(h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-trabajo/' + idMaquina) },
-      es('mecanico', 'mantenimiento') ? '📝 Anotar un trabajo pendiente' : '🛠️ Pedir un trabajo en esta máquina'));
+      es('mecanico', 'mantenimiento', 'electricista') ? '📝 Anotar un trabajo pendiente' : '🛠️ Pedir un trabajo en esta máquina'));
   }
   // Un trabajo que ya se hizo en esta máquina (09/12/2026)
   if (activa && !externa && es('admin', 'mecanico', 'mantenimiento')) {

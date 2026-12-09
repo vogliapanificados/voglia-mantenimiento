@@ -19,7 +19,9 @@ export async function pantallaFalla(cont, [idMaquina]) {
   ponerTitulo(m.incidente ? 'Agregar a la falla' : 'Cargar falla');
 
   // 26/11/2026: primero la categoría (Eléctrica / Mecánica / Otra), después la falla de su lista o escrita a mano
-  let categoria = '';
+  // El electricista solo reporta fallas eléctricas (09/12/2026)
+  const soloElectrica = es('electricista');
+  let categoria = soloElectrica ? 'Eléctrica' : '';
   let tipoFalla = '';
   let aMano = false;
   let prioridad = '';
@@ -87,7 +89,7 @@ export async function pantallaFalla(cont, [idMaquina]) {
     es('mecanico') && (!inc || inc.estado === 'En falla') ? h('div', { class: 'tarjeta', style: { background: 'var(--amarillo-claro)' } },
       h('p', { class: 'negrita' }, '🔧 Al enviarla queda En reparación a tu nombre'),
       h('p', null, 'Cuando termines, cerrala y anotá qué encontraste y qué repuestos usaste.')) : null,
-    h('h2', null, 'Tipo de falla'), cajaCategorias,
+    h('h2', null, soloElectrica ? '⚡ Falla eléctrica' : 'Tipo de falla'), soloElectrica ? null : cajaCategorias,
     h('div', { style: { height: '8px' } }), cajaTipos,
     h('h2', null, 'Prioridad'), cajaPrioridad,
     h('h2', null, 'Descripción'), descripcion,

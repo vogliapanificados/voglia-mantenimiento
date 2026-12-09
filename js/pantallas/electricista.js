@@ -49,14 +49,8 @@ export async function pantallaTrabajoElectrico(cont, [donde]) {
 
   const descripcion = h('textarea', { placeholder: 'Qué hiciste: qué se cambió, qué se reparó, qué se instaló…', maxlength: 2000 });
   const usados = editorUsados([m ? ((datos.catalogo || {})[m.id_maquina] || []) : []], datos.stock || [], datos.materiales || []);
-  const valor = h('input', {
-    type: 'text', inputmode: 'numeric', placeholder: '$ 0', autocomplete: 'off',
-    style: { fontSize: '26px', fontWeight: '700', textAlign: 'center' },
-    oninput: (ev) => {
-      const n = leerMonto(ev.target.value);
-      ev.target.value = isNaN(n) ? '' : n.toLocaleString('es-AR', { maximumFractionDigits: 2 });
-    }
-  });
+  const campoValor = campoValorElectrico();
+  const valor = campoValor.elementos[1];
   const fotos = selectorFotos({ texto: 'Fotos (opcionales, hasta 3)' });
 
   async function enviar(boton) {
@@ -122,18 +116,58 @@ export async function pantallaMisTrabajos(cont) {
     lista.length ? lista.map(tarjetaTrabajoElectrico) : vacio('Todavía no cargaste trabajos.'));
 }
 
+/**
+ * Valor en $ del trabajo del electricista (09/12/2026: también al cerrar una falla o terminar un trabajo).
+ * Devuelve { elementos, leer(), confirmar(texto) }: confirmar() muestra el monto y avisa que después no se ve más.
+ */
+export function campoValorElectrico() {
+  const valor = h('input', {
+    type: 'text', inputmode: 'numeric', placeholder: '$ 0', autocomplete: 'off',
+    style: { fontSize: '26px', fontWeight: '700', textAlign: 'center' },
+    oninput: (ev) => {
+      const n = leerMonto(ev.target.value);
+      ev.target.value = isNaN(n) ? '' : n.toLocaleString('es-AR', { maximumFractionDigits: 2 });
+    }
+  });
+  const leer = () => leerMonto(valor.value);
+  return {
+    elementos: [h('h2', null, '💰 Valor de tu trabajo'), valor,
+      h('p', { class: 'suave chico' }, 'Lo ve solo Juan. Una vez enviado no lo vas a poder ver ni cambiar.')],
+    leer,
+    valido: () => { const n = leer(); return !isNaN(n) && n > 0; },
+    confirmar: (titulo, linea, si, claseSi) => confirmar({
+      titulo,
+      texto: h('div', null,
+        h('p', { class: 'negrita' }, linea),
+        h('p', { style: { fontSize: '26px', fontWeight: '700', textAlign: 'center' } }, pesos(leer())),
+        h('p', { class: 'suave' }, 'Revisá el valor: una vez enviado no lo vas a poder ver ni cambiar. Si te equivocás, avisale a Juan.')),
+      si, claseSi
+    })
+  };
+}
+
+/** Al tocar una máquina: si tiene una falla abierta, su ficha (para atenderla); si no, "Cargar un trabajo". */
+export function rutaMaquinaElectricista(id, estadoMaquina) {
+  const est = estadoMaquina || (maquinaPorId(id) || {}).estado;
+  return (est === 'En falla' || est === 'En reparación' ? 'maquina/' : 'trabajo-electrico/') + id;
+}
+
 // ============================================================
 //  Inicio del electricista
 // ============================================================
 
-export function inicioElectricista(d) {
+/** tareas: las secciones "Lo que estás haciendo" / "Para hacer" que arma inicio.js (09/12/2026). */
+export function inicioElectricista(d, tareas) {
   const ahora = d.ahora || [];
   return [
     h('button', { class: 'btn btn-grande btn-verde', onclick: () => ir('trabajo-electrico') }, '⚡ Cargar un trabajo'),
-    h('button', { class: 'btn btn-grande btn-rojo', onclick: () => ir('reportar') }, '⚠️ Reportar una falla'),
+    h('div', { class: 'fila-botones' },
+      h('button', { class: 'btn btn-rojo', onclick: () => ir('reportar') }, '⚠️ Reportar falla eléctrica'),
+      h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-trabajo') }, '📝 Anotar trabajo')),
     h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-materiales') }, '🧰 Pedir materiales'),
+    tareas || null,
     h('h2', null, 'Ahora en la planta'),
-    ahora.length ? ahora.map(m => h('button', { class: 'tarjeta tarjeta-tocable maquina ' + claseEstado(m.estado), onclick: () => ir('trabajo-electrico/' + m.id_maquina) },
+    ahora.length ? ahora.map(m => h('button', { class: 'tarjeta tarjeta-tocable maquina ' + claseEstado(m.estado), onclick: () => ir(rutaMaquinaElectricista(m.id_maquina, m.estado)) },
       h('div', { class: 'fila' },
         h('span', { class: 'negrita crece' }, m.nombre), m._pendiente ? chipPendiente() : null,
         m.prioridad && m.estado === 'En falla' ? etiquetaPrioridad(m.prioridad) : etiquetaEstado(m.estado)),
