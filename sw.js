@@ -13,7 +13,7 @@
  * ============================================================
  */
 // <<GENERADO: no editar a mano — node herramientas/actualizar_sw.js>>
-const VERSION = '9fa7396e814b';
+const VERSION = '0ea4a1e67848';
 const ARCHIVOS = [
   './',
   'css/estilos.css',

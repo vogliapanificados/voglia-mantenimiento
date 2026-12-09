@@ -9,7 +9,7 @@
  *   · 👤 Yo (encargado y mecánico). Mismo orden para todos.
  * ============================================================
  */
-import { h, poner, cargando, aviso } from './ui.js';
+import { h, poner, cargando, aviso, quitarCargandoEncima } from './ui.js';
 import { estado, es, iniciarDesdeSesion, invalidarDatos } from './estado.js';
 import { MODO_PRUEBA } from './config.js';
 import { iniciarCola, contar } from './cola.js';
@@ -235,9 +235,11 @@ async function mostrar(silencioso = false) {
     if (miTurno === turno) {
       poner(app, contenedor);
       if (silencioso) window.scrollTo(0, scroll);
+      quitarCargandoEncima(); // el "Cargando…" de tocar una máquina del plano
     }
   } catch (e) {
     if (miTurno !== turno) return;
+    quitarCargandoEncima();
     if (silencioso) return; // si falla un redibujo silencioso, queda lo que se veía
     if (e && e.codigo === 'SIN_SESION') return; // lo maneja el evento sesion-vencida
     poner(app,

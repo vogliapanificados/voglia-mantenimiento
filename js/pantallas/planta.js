@@ -7,7 +7,7 @@
  *    puntos o elegir una máquina y tocar en el plano dónde está.
  * Las posiciones se guardan en % del plano completo (plano_x, plano_y).
  */
-import { h, poner, vacio, aviso, avisoError, iconoEstado, ESTADOS } from '../ui.js';
+import { h, poner, vacio, aviso, avisoError, iconoEstado, ESTADOS, cargandoEncima } from '../ui.js';
 import { cargar } from '../api.js';
 import { es, recargarDatos, invalidarDatos } from '../estado.js';
 import { ir } from '../app.js';
@@ -74,6 +74,55 @@ function volverDeGrande() {
   if (history.state && history.state.planoGrande) history.back(); // dispara popstate → cerrarGrande
   else cerrarGrande();
 }
+
+// ---------- Tocar una máquina del plano (09/12/2026) ----------
+/**
+ * Abre la ficha de la máquina (o "Cargar un trabajo" si es el electricista).
+ * Pone "Cargando…" encima de todo al instante, así se ve que el toque se registró.
+ * Desde el plano grande: primero se navega y después se sale de la pantalla
+ * completa (antes se salía primero y a veces el plano se achicaba sin entrar).
+ */
+function abrirMaquina(id) {
+  const ruta = (es('electricista') ? 'trabajo-electrico/' : 'maquina/') + id;
+  cargandoEncima();
+  const desdeGrande = planoGrande;
+  planoGrande = false;
+  document.body.classList.remove('con-plano-grande');
+  // Desde el plano grande, la ficha reemplaza la entrada del plano grande en el
+  // historial: así "Atrás" vuelve directo a Planta
+  if (desdeGrande && history.state && history.state.planoGrande) location.replace('#/' + ruta);
+  else ir(ruta);
+  if (desdeGrande) setTimeout(soltarPantallaCompleta, 50);
+}
+
+/**
+ * El toque se detecta al levantar el dedo, mirando qué máquina quedó debajo.
+ * Así no se pierde si justo en ese momento el plano se vuelve a dibujar con datos
+ * nuevos (antes el "click" a veces no llegaba y no pasaba nada).
+ * Si el dedo se movió (mover o ampliar el plano) no cuenta como toque.
+ */
+const dedosAbajo = new Map(); // pointerId → { x, y }
+let toqueValido = false;
+let ignorarClickHasta = 0;    // el "click" que llega después del toque ya se atendió
+window.addEventListener('pointerdown', (ev) => {
+  dedosAbajo.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  toqueValido = dedosAbajo.size === 1;
+}, true);
+window.addEventListener('pointercancel', (ev) => { dedosAbajo.delete(ev.pointerId); toqueValido = false; }, true);
+window.addEventListener('pointerup', (ev) => {
+  const inicio = dedosAbajo.get(ev.pointerId);
+  dedosAbajo.delete(ev.pointerId);
+  if (!inicio || !toqueValido || dedosAbajo.size) return;
+  toqueValido = false;
+  if (Math.hypot(ev.clientX - inicio.x, ev.clientY - inicio.y) > 10) return;
+  const el = document.elementFromPoint(ev.clientX, ev.clientY);
+  const svg = el && el.closest ? el.closest('.plano-svg') : null;
+  if (!svg || svg.classList.contains('ubicando')) return; // ubicando se maneja aparte
+  const maquina = el.closest('[data-id]');
+  if (!maquina) return;
+  ignorarClickHasta = Date.now() + 800;
+  abrirMaquina(maquina.getAttribute('data-id'));
+}, true);
 
 async function traerPlano() {
   if (!textoSvg) {
@@ -515,16 +564,8 @@ export async function pantallaPlanta(cont) {
       g.addEventListener('click', (ev) => {
         ev.stopPropagation();
         if (ubicando) { elegida = m.id_maquina; dibujar(); return; }
-        const ruta = (es('electricista') ? 'trabajo-electrico/' : 'maquina/') + m.id_maquina;
-        // Desde el plano grande: la ficha reemplaza la entrada del plano grande en el
-        // historial, así "Atrás" vuelve directo a Planta
-        if (planoGrande && history.state && history.state.planoGrande) {
-          planoGrande = false;
-          soltarPantallaCompleta();
-          location.replace('#/' + ruta);
-          return;
-        }
-        ir(ruta);
+        if (Date.now() < ignorarClickHasta) return; // ya se abrió al levantar el dedo
+        abrirMaquina(m.id_maquina); // mouse, teclado o si no llegó el toque
       });
       if (ubicando) habilitarArrastre(g, m, svg, sala);
     };
@@ -605,7 +646,8 @@ export async function pantallaPlanta(cont) {
         ocupado.push(caja);
         const t = s('text', {
           'font-size': LETRA, 'font-weight': 600, fill: '#1f2937', 'text-anchor': 'middle',
-          stroke: '#fff', 'stroke-width': LETRA * 0.3, 'paint-order': 'stroke', class: 'nombre-maquina'
+          stroke: '#fff', 'stroke-width': LETRA * 0.3, 'paint-order': 'stroke', class: 'nombre-maquina',
+          'data-id': ubicando ? null : n.m.id_maquina // tocar el nombre también abre la máquina
         });
         lineasTexto.forEach((l, i) => t.appendChild(s('tspan', { x: (caja.x1 + caja.x2) / 2, y: caja.y1 + LETRA * (0.9 + i * 1.15) }, l)));
         // Tocar el nombre también abre la máquina

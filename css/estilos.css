@@ -309,6 +309,8 @@ textarea { min-height: 110px; resize: vertical; }
   padding: 8px 12px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; margin-bottom: 8px;
 }
 body.con-plano-grande { overflow: hidden; }
+/* "Cargando…" al tocar una máquina del plano: tapa todo, también el plano grande (09/12/2026) */
+.cargando-encima { position: fixed; inset: 0; z-index: 35; background: var(--fondo); display: flex; align-items: center; justify-content: center; }
 .plano-grande {
   position: fixed; inset: 0; z-index: 30; background: var(--fondo); display: flex; flex-direction: column;
   padding: calc(4px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));

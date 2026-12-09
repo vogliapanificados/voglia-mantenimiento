@@ -61,6 +61,21 @@ export function cargando() {
   setTimeout(() => { if (caja.isConnected) tarda.classList.remove('oculto'); }, 7000);
   return caja;
 }
+/**
+ * "Cargando…" que tapa toda la pantalla al instante (también el plano grande).
+ * Se usa al tocar una máquina en el plano, para que se vea enseguida que el toque
+ * se registró. Lo saca la app cuando termina de dibujar la pantalla nueva.
+ */
+export function cargandoEncima() {
+  quitarCargandoEncima();
+  const capa = h('div', { class: 'cargando-encima', id: 'cargando-encima' }, cargando());
+  document.body.appendChild(capa);
+  setTimeout(() => capa.remove(), 20000); // por las dudas, que nunca quede trabado
+}
+export function quitarCargandoEncima() {
+  const capa = document.getElementById('cargando-encima');
+  if (capa) capa.remove();
+}
 export const vacio = (texto) => h('div', { class: 'vacio' }, texto);
 
 /** Fila "etiqueta ........ valor" */
