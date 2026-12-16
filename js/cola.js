@@ -30,7 +30,7 @@ const nombreMaquina = (id) => {
 
 /** Acciones que pasan por la cola, con el texto que se muestra en "pendientes". */
 export const ACCIONES_COLA = {
-  cargarFalla: (d) => '⚠️ Falla · ' + nombreMaquina(d.id_maquina),
+  cargarFalla: (d) => (d.ya_arreglada ? '🔧 Falla arreglada · ' : '⚠️ Falla · ') + nombreMaquina(d.id_maquina),
   iniciarReparacion: (d) => '🔧 Empezar reparación · ' + nombreMaquina(d.id_maquina),
   pedirRepuestos: (d) => '🛒 Pedido de repuestos · ' + nombreMaquina(d.id_maquina),
   pedirMateriales: (d) => '🧰 Pedido de materiales · ' + ((d.items || []).length === 1 ? '1 ítem' : (d.items || []).length + ' ítems'),
@@ -151,7 +151,8 @@ async function procesarAhora() {
       it.datos = { id_maquina: (it.datos || {}).id_maquina, id_trabajo: (it.datos || {}).id_trabajo, id_tarea: (it.datos || {}).id_tarea,
         prioridad: (it.datos || {}).prioridad, tipo_falla: (it.datos || {}).tipo_falla, descripcion: (it.datos || {}).descripcion,
         nueva_fecha: (it.datos || {}).nueva_fecha, lugar: (it.datos || {}).lugar, items: (it.datos || {}).items,
-        sector: (it.datos || {}).sector, categoria: (it.datos || {}).categoria }; // sin fotos ni valores: ya no hacen falta
+        sector: (it.datos || {}).sector, categoria: (it.datos || {}).categoria,
+        ya_arreglada: (it.datos || {}).ya_arreglada }; // sin fotos ni valores: ya no hacen falta
       await guardar(COLA, it);
       total++;
       if (habiaQuedadoGuardada) guardadas++;

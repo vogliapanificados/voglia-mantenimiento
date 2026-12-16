@@ -1,6 +1,8 @@
 /**
  * Cargar una falla (todos los roles). Si la máquina ya tiene una falla abierta,
  * el backend la agrega como nota y, si la prioridad es más alta, la sube.
+ * Encargados (16/12/2026): pueden marcar "✅ Ya lo arreglamos" (falla que se arregló en producción):
+ * cargan qué hicieron, cuánto estuvo parada y los repuestos usados, y la falla queda cerrada.
  */
 import { h, poner, aviso, conBoton, claseEstado, etiquetaPrioridad } from '../ui.js';
 import { cargar } from '../api.js';
@@ -8,6 +10,7 @@ import { datosAlDia, maquinaPorId, invalidarDatos, es } from '../estado.js';
 import { marcarReciente } from './reportar.js';
 import { ir, ponerTitulo } from '../app.js';
 import { selectorFotos } from '../fotos.js';
+import { editorUsados } from '../repuestos-ui.js';
 
 const ICONOS = ['🔴', '🟠', '⚪'];
 const AYUDA_PRIORIDAD = ['No se puede usar', 'Anda, pero con problemas', 'Se puede seguir usando'];
@@ -58,16 +61,57 @@ export async function pantallaFalla(cont, [idMaquina]) {
   dibujarTipos();
   dibujarPrioridad();
 
+  // --- "Ya lo arreglamos" (encargados; no en Externas ni con una falla abierta) ---
+  const puedeArreglada = es('encargado') && !m.incidente && m.sector !== 'Externas';
+  let arreglada = false;
+  const trabajo = h('textarea', { placeholder: 'Qué hicieron para arreglarla (ej. acomodamos la lona y ajustamos el tensor)', maxlength: 2000 });
+  const minutos = h('input', { type: 'number', inputmode: 'numeric', min: 0, max: 1440, placeholder: 'Minutos', style: { maxWidth: '140px' } });
+  const RAPIDOS = [5, 10, 15, 30, 60];
+  const cajaRapidos = h('div', { class: 'filtros', style: { flexWrap: 'wrap' } });
+  const dibujarRapidos = () => poner(cajaRapidos, RAPIDOS.map(n =>
+    h('button', { class: 'filtro' + (minutos.value !== '' && Number(minutos.value) === n ? ' elegido' : ''), onclick: () => { minutos.value = String(n); dibujarRapidos(); } },
+      n < 60 ? n + ' min' : '1 h')));
+  minutos.addEventListener('input', dibujarRapidos);
+  dibujarRapidos();
+  const usados = editorUsados([(datos.catalogo || {})[idMaquina] || []], [], datos.materiales || []);
+  const cajaArreglada = h('div');
+  const casilla = h('button', { class: 'opcion' });
+  const botonEnviar = h('button', { class: 'btn btn-rojo', onclick: (ev) => enviar(ev.currentTarget) });
+  const textoBoton = () => arreglada ? 'Guardar falla arreglada y avisar'
+    : m.incidente ? 'Agregar nota y avisar' : es('mecanico') ? 'Enviar y empezar a repararla' : 'Enviar falla y avisar';
+  const dibujarArreglada = () => {
+    poner(casilla, h('div', { class: 'negrita' }, (arreglada ? '☑️' : '⬜') + ' Ya lo arreglamos'),
+      h('div', { class: 'suave chico' }, 'Marcalo si la falla ya se arregló en producción'));
+    casilla.className = 'opcion' + (arreglada ? ' elegida' : '');
+    poner(cajaArreglada, arreglada ? [
+      h('h2', null, '¿Qué hicieron?'), trabajo,
+      h('h2', null, '¿Cuánto tiempo estuvo parada?'),
+      h('div', { class: 'fila' }, minutos, h('span', { class: 'suave' }, ' minutos')), cajaRapidos,
+      h('p', { class: 'suave chico' }, 'Si siguió andando mientras la arreglaban, poné 0.'),
+      usados.elementos
+    ] : null);
+    botonEnviar.textContent = textoBoton();
+  };
+  casilla.onclick = () => { arreglada = !arreglada; dibujarArreglada(); if (arreglada) setTimeout(() => trabajo.focus(), 0); };
+  dibujarArreglada();
+
   async function enviar(boton) {
     if (!categoria) return aviso('Elegí si la falla es eléctrica, mecánica u otra.', 'error');
     if (!tipoFalla) return aviso(aMano ? 'Escribí qué falla es.' : 'Elegí la falla de la lista o tocá "Escribir otra".', 'error');
     if (!prioridad) return aviso('Elegí la prioridad.', 'error');
     if (!descripcion.value.trim()) return aviso('Escribí una descripción.', 'error');
+    const extra = {};
+    if (arreglada) {
+      if (!trabajo.value.trim()) return aviso('Contá qué hicieron para arreglarla.', 'error');
+      const min = Number(minutos.value);
+      if (minutos.value === '' || !isFinite(min) || min < 0 || min > 1440) return aviso('Poné cuántos minutos estuvo parada (0 si siguió andando).', 'error');
+      Object.assign(extra, { ya_arreglada: true, trabajo_realizado: trabajo.value.trim(), min_parada: Math.round(min), repuestos_usados: usados.leer() });
+    }
     await conBoton(boton, async () => {
-      const r = await cargar('cargarFalla', {
+      const r = await cargar('cargarFalla', Object.assign({
         id_maquina: idMaquina, categoria, tipo_falla: tipoFalla, prioridad, descripcion: descripcion.value.trim(),
         fotos: selector.fotos()
-      });
+      }, extra));
       aviso(r.mensaje || 'Falla registrada.', 'ok', 6);
       invalidarDatos();
       marcarReciente(idMaquina);
@@ -94,7 +138,8 @@ export async function pantallaFalla(cont, [idMaquina]) {
     h('h2', null, 'Prioridad'), cajaPrioridad,
     h('h2', null, 'Descripción'), descripcion,
     h('h2', null, 'Fotos'), selector.elemento,
+    puedeArreglada ? [h('div', { style: { height: '14px' } }), casilla, cajaArreglada] : null,
     h('div', { style: { height: '14px' } }),
-    h('button', { class: 'btn btn-rojo', onclick: (ev) => enviar(ev.currentTarget) }, inc ? 'Agregar nota y avisar' : es('mecanico') ? 'Enviar y empezar a repararla' : 'Enviar falla y avisar'),
+    botonEnviar,
     h('button', { class: 'btn btn-secundario', onclick: () => history.back() }, 'Cancelar'));
 }

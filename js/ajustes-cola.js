@@ -50,6 +50,8 @@ function aplicarOps(ops, estadoBase, incBase) {
   let inc = incBase ? Object.assign({}, incBase) : null;
   ops.forEach((op) => {
     if (op.tipo === 'falla') {
+      // Falla ya arreglada en producción (16/12/2026): entra cerrada, la máquina no cambia
+      if (op.d.ya_arreglada) return;
       // Si los datos ya la traen (llegó a la planilla), no se suma de nuevo
       if (inc && (mismaCarga(inc.descripcion, inc.fecha_falla, op, op.d.descripcion) ||
         (inc.notas || []).some(n => mismaCarga(n.nota, n.fecha, op, op.d.descripcion)))) return;
@@ -190,6 +192,8 @@ function ajustarInicio(r, R) {
     if (r.mis_reportes) {
       R.maq[id].ops.filter(op => op.tipo === 'falla').forEach((op) => {
         if (r.mis_reportes.some(x => x.tipo === 'falla' && x.id_maquina === id && x.estado !== 'Cerrado')) return;
+        // Falla ya arreglada que ya llegó (entra cerrada: se reconoce por la hora de cierre)
+        if (op.d.ya_arreglada && r.mis_reportes.some(x => x.tipo === 'falla' && x.id_maquina === id && x.fin && mismaHora(x.fin, op.momento))) return;
         r.mis_reportes.unshift({ tipo: 'falla', id_maquina: id, titulo: m ? m.nombre : id, detalle: op.d.tipo_falla, estado: res.estado === 'Funcionando normalmente' ? 'Cerrado' : res.estado, fecha: op.momento, fin: '', mecanico: '', _pendiente: true });
       });
     }
