@@ -5,7 +5,7 @@
 import {
   h, poner, vacio, dato, aviso, confirmar, conBoton, abrirModal,
   claseEstado, iconoEstado, etiquetaPrioridad, rangoPrioridad,
-  fechaHora, hace, normalizar, ESTADOS
+  fecha, fechaHora, hace, normalizar, ESTADOS
 } from '../ui.js';
 import { llamar, cargar } from '../api.js';
 import { es, recargarDatos, invalidarDatos, soloMira, veTodo } from '../estado.js';
@@ -175,7 +175,7 @@ export async function pantallaMaquina(cont, [idMaquina]) {
     acciones,
     seccionFotos(m, d.fotos_maquina || []),
     tarjetaFicha(m, d.service),
-    (puedeReparar || soloMira()) && activa && !externa ? seccionCatalogo(idMaquina, d.catalogo) : null);
+    seccionRepuestos(idMaquina, d.catalogo || [], recargar)); // 16/12/2026: la ven todos
 }
 
 // ---------- Fotos de la máquina (decidido con Juan: hasta 6, con nombre; solo el admin sube y borra) ----------
@@ -286,55 +286,100 @@ export function tarjetaIncidente(inc) {
     ] : null);
 }
 
-/** Repuestos típicos de la máquina. Solo el admin agrega y quita (05/12/2026: el mecánico no modifica nada;
- *  los repuestos que usa quedan en la máquina solos). */
-function seccionCatalogo(idMaquina, catalogoInicial) {
-  let catalogo = catalogoInicial || [];
-  const caja = h('div', { class: 'tarjeta' });
+/**
+ * Repuestos de la máquina (16/12/2026, la ven todos): cada repuesto con la parte de la máquina donde va,
+ * cuándo se cambió por última vez y cuántas veces. Tocándolo se ve cada cambio (fecha, quién, en qué).
+ * Se arma sola con los repuestos que se piden y se usan; solo Juan agrega, quita y corrige la parte.
+ */
+function seccionRepuestos(idMaquina, catalogoRecibido, recargar) {
+  // Sin conexión la ficha se arma con lo guardado: puede venir sin los cambios
+  const catalogo = catalogoRecibido.map(r => Object.assign({ veces: 0, cambios: [] }, r, { cambios: r.cambios || [] }));
+  const nombre = (r) => r.repuesto + (r.medida ? ' (' + r.medida + ')' : '');
+  const veces = (n) => n === 1 ? '1 vez' : n + ' veces';
+  const lista = catalogo.length
+    ? catalogo.map(r => h('div', { class: 'tarjeta tarjeta-tocable repuesto-maquina', role: 'button', onclick: () => verCambios(r) },
+        h('div', { class: 'fila' },
+          h('span', { class: 'negrita crece' }, '🔩 ' + nombre(r)),
+          r.veces ? h('span', { class: 'etiqueta' }, '🔁 ' + veces(r.veces)) : null),
+        r.parte ? h('div', { class: 'maquina-detalle' }, '📍 ' + r.parte) : null,
+        h('div', { class: 'suave chico', style: { marginTop: '4px' } },
+          r.veces ? 'Último cambio: ' + fecha(r.ultimo_cambio) + (r.cambios[0] && r.cambios[0].cargado_por ? ' · ' + r.cambios[0].cargado_por : '')
+            : 'Todavía no se cambió')))
+    : h('p', { class: 'suave chico' }, 'Todavía no hay repuestos para esta máquina. Se van sumando solos cuando se piden o se cargan repuestos usados.');
 
-  const dibujar = () => poner(caja,
-    h('div', { class: 'fila' },
-      h('h3', { class: 'crece', style: { margin: 0 } }, 'Repuestos típicos'),
-      es('admin') ? h('button', { class: 'btn-link', onclick: agregar }, '+ Agregar') : null),
-    catalogo.length
-      ? h('ul', { class: 'lista' }, catalogo.map(r => h('li', { class: 'fila' },
-          h('span', { class: 'crece' }, r.repuesto + (r.medida ? ' (' + r.medida + ')' : '')),
-          es('admin') ? h('button', { class: 'btn-link', style: { color: 'var(--rojo)' }, onclick: () => quitar(r) }, 'Quitar') : null)))
-      : h('p', { class: 'suave chico' }, 'Todavía no hay repuestos típicos para esta máquina.'));
-
-  function agregar() {
-    const nombre = h('input', { type: 'text', placeholder: 'Ej: Rodamiento' });
-    const medida = h('input', { type: 'text', placeholder: 'Ej: 6204' });
+  function verCambios(r) {
     abrirModal(cerrar => [
-      h('h2', null, 'Agregar repuesto típico'),
-      h('label', { class: 'campo' }, h('span', null, 'Repuesto'), nombre),
-      h('label', { class: 'campo' }, h('span', null, 'Medida / especificación (opcional)'), medida),
+      h('h2', null, '🔩 ' + nombre(r)),
+      r.parte ? h('p', null, '📍 ' + r.parte) : (es('admin') ? h('p', { class: 'suave' }, 'Sin parte cargada.') : null),
+      es('admin') ? h('div', { class: 'fila-botones' },
+        h('button', { class: 'btn btn-chico btn-secundario', onclick: () => { cerrar(); editarParte(r); } }, '✏️ Parte'),
+        h('button', { class: 'btn btn-chico btn-secundario', style: { color: 'var(--rojo)' }, onclick: () => { cerrar(); quitar(r); } }, 'Quitar de la máquina')) : null,
+      h('h3', null, r.veces ? 'Se cambió ' + veces(r.veces) : 'Todavía no se cambió'),
+      r.cambios.length ? h('ul', { class: 'lista' }, r.cambios.map(c => h('li', null,
+        h('div', { class: 'negrita' }, fechaHora(c.fecha) + ' · ' + c.en),
+        h('div', { class: 'suave chico' }, [
+          c.cargado_por, c.cantidad && c.cantidad !== '1' ? 'cantidad ' + c.cantidad : '',
+          c.parte ? '📍 ' + c.parte : '', c.detalle
+        ].filter(Boolean).join(' · '))))) : null,
+      h('button', { class: 'btn btn-secundario', onclick: cerrar }, 'Cerrar')
+    ]);
+  }
+
+  function editarParte(r) {
+    const parte = h('input', { type: 'text', value: r.parte || '', placeholder: 'Ej: Rodillo de entrada, motor principal', maxlength: 300 });
+    abrirModal(cerrar => [
+      h('h2', null, '📍 ¿De qué parte es?'),
+      h('p', { class: 'suave' }, nombre(r) + '. Si va en varias partes, separalas con coma.'),
+      h('label', { class: 'campo' }, h('span', null, 'Parte de la máquina'), parte),
       h('button', {
         class: 'btn', onclick: (ev) => conBoton(ev.currentTarget, async () => {
-          const r = await cargar('agregarRepuestoCatalogo', { id_maquina: idMaquina, repuesto: nombre.value, medida: medida.value });
-          catalogo = r.catalogo;
-          aviso(r.mensaje, r.agregado ? 'ok' : '');
-          invalidarDatos();
+          const x = await cargar('editarParteRepuesto', { id_repuesto: r.id_repuesto, parte: parte.value });
+          aviso(x.mensaje, 'ok');
           cerrar();
-          dibujar();
+          recargar();
+        })
+      }, 'Guardar'),
+      h('button', { class: 'btn btn-secundario', onclick: cerrar }, 'Cancelar')
+    ]);
+    setTimeout(() => parte.focus(), 50);
+  }
+
+  function agregar() {
+    const nombreIn = h('input', { type: 'text', placeholder: 'Ej: Rodamiento' });
+    const medida = h('input', { type: 'text', placeholder: 'Ej: 6204' });
+    const parte = h('input', { type: 'text', placeholder: 'Ej: Rodillo de entrada', maxlength: 300 });
+    abrirModal(cerrar => [
+      h('h2', null, 'Agregar repuesto a la máquina'),
+      h('label', { class: 'campo' }, h('span', null, 'Repuesto'), nombreIn),
+      h('label', { class: 'campo' }, h('span', null, 'Medida / especificación (opcional)'), medida),
+      h('label', { class: 'campo' }, h('span', null, '¿De qué parte de la máquina? (opcional)'), parte),
+      h('button', {
+        class: 'btn', onclick: (ev) => conBoton(ev.currentTarget, async () => {
+          const r = await cargar('agregarRepuestoCatalogo', { id_maquina: idMaquina, repuesto: nombreIn.value, medida: medida.value, parte: parte.value });
+          aviso(r.mensaje, r.agregado ? 'ok' : '');
+          cerrar();
+          recargar();
         })
       }, 'Agregar'),
       h('button', { class: 'btn btn-secundario', onclick: cerrar }, 'Cancelar')
     ]);
-    setTimeout(() => nombre.focus(), 50);
+    setTimeout(() => nombreIn.focus(), 50);
   }
 
   async function quitar(r) {
-    const ok = await confirmar({ titulo: 'Quitar repuesto', texto: '¿Quitar "' + r.repuesto + '" de los repuestos típicos?', si: 'Sí, quitar', claseSi: 'btn btn-rojo' });
+    const ok = await confirmar({ titulo: 'Quitar repuesto', texto: '¿Quitar "' + nombre(r) + '" de los repuestos de esta máquina? Los cambios ya cargados quedan en el historial.', si: 'Sí, quitar', claseSi: 'btn btn-rojo' });
     if (!ok) return;
     try {
       await cargar('quitarRepuestoCatalogo', { id_repuesto: r.id_repuesto });
-      catalogo = catalogo.filter(x => x.id_repuesto !== r.id_repuesto);
-      invalidarDatos();
-      dibujar();
+      recargar();
     } catch (e) { aviso(e.message, 'error'); }
   }
 
-  dibujar();
-  return [h('h2', null, 'Catálogo'), caja];
+  return [
+    h('div', { class: 'fila' },
+      h('h2', { class: 'crece' }, '🔩 Repuestos de la máquina (' + catalogo.length + ')'),
+      es('admin') ? h('button', { class: 'btn-link', onclick: agregar }, '+ Agregar') : null),
+    catalogo.length ? h('p', { class: 'suave chico' }, 'Tocá un repuesto para ver cada vez que se cambió.') : null,
+    lista
+  ];
 }

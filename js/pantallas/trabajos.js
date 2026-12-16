@@ -286,7 +286,7 @@ export async function pantallaTerminarTrabajo(cont, [idTrabajo]) {
   const [t, datos] = await Promise.all([traerEnCurso(idTrabajo), datosAlDia()]);
   ponerTitulo('Terminar · ' + t.donde);
   const realizado = h('textarea', { placeholder: 'Qué hiciste', maxlength: 2000 });
-  const usados = editorUsados([t.pedidos, t.catalogo], datos.stock, datos.materiales || []);
+  const usados = editorUsados([t.pedidos, t.catalogo], datos.stock, datos.materiales || [], { conParte: !!t.id_maquina });
   const selector = selectorFotos({ texto: 'Fotos del trabajo terminado (opcionales)' });
   const valor = es('electricista') ? campoValorElectrico() : null; // 09/12/2026
 

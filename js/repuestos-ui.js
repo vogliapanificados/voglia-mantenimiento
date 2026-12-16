@@ -155,8 +155,9 @@ export function formularioPedido({ catalogo = [], conMaquina = true, stock = [],
 /**
  * Repuestos y materiales usados. fuentes: listas de repuestos para sugerir (pedidos, catálogo).
  * materiales: lista general de materiales. Devuelve { elementos, leer() }.
+ * conParte (16/12/2026): cada repuesto lleva "¿De qué parte?" (opcional) para la lista de la máquina.
  */
-export function editorUsados(fuentes = [], stock = [], materiales = []) {
+export function editorUsados(fuentes = [], stock = [], materiales = [], { conParte = true } = {}) {
   const usados = [];
   const caja = h('div');
 
@@ -167,7 +168,7 @@ export function editorUsados(fuentes = [], stock = [], materiales = []) {
     const texto = nombreConMedida(r);
     if (vistos.has(texto)) return;
     vistos.add(texto);
-    sugerencias.push({ texto, cantidad: r.cantidad ? String(r.cantidad) : '1', clase: r.clase === MATERIAL ? MATERIAL : REPUESTO });
+    sugerencias.push({ texto, cantidad: r.cantidad ? String(r.cantidad) : '1', clase: r.clase === MATERIAL ? MATERIAL : REPUESTO, parte: r.parte || '' });
   });
 
   function dibujar() {
@@ -182,14 +183,19 @@ export function editorUsados(fuentes = [], stock = [], materiales = []) {
         h('div', { class: 'campos' },
           campo(it, 'repuesto', { class: 'ancho', placeholder: esMaterial ? 'Material' : 'Repuesto', 'aria-label': esMaterial ? 'Material' : 'Repuesto' }),
           campo(it, 'cantidad', { inputmode: 'decimal', placeholder: 'Cant.', 'aria-label': 'Cantidad' }),
-          campo(it, 'detalle', { placeholder: 'Detalle (opcional)', 'aria-label': 'Detalle' })));
+          campo(it, 'detalle', { placeholder: 'Detalle (opcional)', 'aria-label': 'Detalle' })),
+        // De qué parte de la máquina es (queda en la lista de repuestos de la máquina)
+        conParte && !esMaterial ? h('div', { class: 'campos' },
+          campo(it, 'parte', { class: 'ancho', placeholder: '📍 ¿De qué parte de la máquina? (opcional)', 'aria-label': 'Parte de la máquina', maxlength: 80 })) : null);
     }) : h('p', { class: 'suave' }, 'Todavía no agregaste repuestos ni materiales usados.'));
   }
   dibujar();
-  const agregar = (repuesto = '', cantidad = '1', idStock = '', clase = REPUESTO, fijo = false) => {
+  const agregar = (repuesto = '', cantidad = '1', idStock = '', clase = REPUESTO, fijo = false, parte = '') => {
     // Si ya está cargado ese mismo del stock, no se repite
     if (idStock && usados.some(u => u.id_stock === idStock)) return;
-    usados.push({ repuesto, cantidad, detalle: '', id_stock: idStock, clase, fijo });
+    // Si el repuesto ya tiene parte en la máquina, se completa sola (se puede cambiar)
+    if (!parte && clase !== MATERIAL) parte = (sugerencias.find(s => s.texto === repuesto) || {}).parte || '';
+    usados.push({ repuesto, cantidad, detalle: '', id_stock: idStock, clase, fijo, parte });
     dibujar();
   };
 
@@ -205,7 +211,7 @@ export function editorUsados(fuentes = [], stock = [], materiales = []) {
       sugerencias.length ? [
         h('p', { class: 'suave chico' }, 'Pueden ser distintos de los que pediste. Tocá uno para agregarlo:'),
         h('div', { class: 'filtros', style: { flexWrap: 'wrap' } }, sugerencias.map(s =>
-          h('button', { class: 'filtro', onclick: () => agregar(s.texto, s.cantidad, '', s.clase, true) }, '+ ' + conClase(s, s.texto))))
+          h('button', { class: 'filtro', onclick: () => agregar(s.texto, s.cantidad, '', s.clase, true, s.parte) }, '+ ' + conClase(s, s.texto))))
       ] : null,
       (materiales || []).length ? [
         h('p', { class: 'suave chico' }, '🧰 Materiales (no quedan en la máquina):'),
@@ -217,7 +223,8 @@ export function editorUsados(fuentes = [], stock = [], materiales = []) {
     ],
     leer: () => usados.filter(u => u.repuesto.trim()).map(u => ({
       repuesto: u.repuesto.trim(), cantidad: String(u.cantidad || '1').trim() || '1', detalle: (u.detalle || '').trim(),
-      id_stock: u.id_stock || undefined, clase: u.clase === MATERIAL ? MATERIAL : REPUESTO
+      id_stock: u.id_stock || undefined, clase: u.clase === MATERIAL ? MATERIAL : REPUESTO,
+      parte: conParte && u.clase !== MATERIAL ? (u.parte || '').trim() || undefined : undefined
     }))
   };
 }

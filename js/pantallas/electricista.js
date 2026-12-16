@@ -48,7 +48,7 @@ export async function pantallaTrabajoElectrico(cont, [donde]) {
   const lugar = h('input', { type: 'text', maxlength: 120, placeholder: 'Lugar (ej. Tablero general, Luces del pasillo)' });
 
   const descripcion = h('textarea', { placeholder: 'Qué hiciste: qué se cambió, qué se reparó, qué se instaló…', maxlength: 2000 });
-  const usados = editorUsados([m ? ((datos.catalogo || {})[m.id_maquina] || []) : []], datos.stock || [], datos.materiales || []);
+  const usados = editorUsados([m ? ((datos.catalogo || {})[m.id_maquina] || []) : []], datos.stock || [], datos.materiales || [], { conParte: !!m });
   const campoValor = campoValorElectrico();
   const valor = campoValor.elementos[1];
   const fotos = selectorFotos({ texto: 'Fotos (opcionales, hasta 3)' });
