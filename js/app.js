@@ -50,7 +50,7 @@ const ADMIN_MEC = ['admin', 'mecanico'];
 const VER_MEC = ['admin', 'mecanico', 'supervisor'];
 const TRABAJAN = ['admin', 'mecanico', 'mantenimiento'];                              // hacen trabajos
 const HACEN = [...TRABAJAN, 'electricista'];   // hacen trabajos pendientes (el electricista, los de Electricidad)
-const REPARAN = ['admin', 'mecanico', 'mantenimiento', 'electricista']; // atienden fallas (09/12/2026)
+const REPARAN = ['admin', 'mecanico', 'mantenimiento', 'electricista', 'supervisor']; // atienden fallas (09/12/2026; Marcelo desde el 16/12)
 const STOCK = ['admin', 'supervisor', 'mecanico', 'electricista', 'mantenimiento']; // ven la sección Stock
 const PIDEN = CON_ELEC; // el mecánico (05/12/2026) y el electricista (09/12/2026) también anotan pendientes
 
@@ -72,7 +72,7 @@ const RUTAS = [
   { patron: /^historial\/([\w-]+)$/, titulo: 'Historial', fn: pantallaHistorial, roles: CON_ELEC, menu: 'planta', volver: 'atras' },
   { patron: /^falla\/([\w-]+)$/, titulo: 'Cargar falla', fn: pantallaFalla, roles: CON_ELEC, menu: 'inicio', volver: 'atras', form: true },
   { patron: /^pedir-repuestos$/, titulo: 'Pedir repuestos', fn: pantallaElegirPedido, roles: ['supervisor'], menu: 'inicio', volver: 'atras' },
-  { patron: /^pedido\/([\w-]+)$/, titulo: 'Pedir repuestos', fn: pantallaPedido, roles: [...REPARAN, 'supervisor'], menu: 'inicio', volver: 'atras', form: true },
+  { patron: /^pedido\/([\w-]+)$/, titulo: 'Pedir repuestos', fn: pantallaPedido, roles: REPARAN, menu: 'inicio', volver: 'atras', form: true },
   { patron: /^pedir-materiales$/, titulo: 'Pedir materiales', fn: pantallaPedirMateriales, roles: ['admin', 'mecanico', 'electricista', 'supervisor', 'mantenimiento'], menu: 'inicio', volver: 'atras', form: true },
   { patron: /^cierre\/([\w-]+)$/, titulo: 'Cerrar reparación', fn: pantallaCierre, roles: REPARAN, menu: 'inicio', volver: 'atras', form: true },
   { patron: /^cierre-externa\/([\w-]+)$/, titulo: 'Visita del service', fn: pantallaCierreExterna, roles: VER, menu: 'inicio', volver: 'atras', form: true },

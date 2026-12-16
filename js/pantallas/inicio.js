@@ -204,9 +204,11 @@ export function tarjetaTarea(x, recargar) {
   let botones;
   if (enCurso && esDeOtro(x) && !soloMira() && estado.usuario.rol !== 'admin') {
     botones = []; // lo está haciendo un compañero: solo se mira
-  } else if (soloMira() && !(esFalla && x.externa)) {
-    // Encargado principal: mira las tareas del equipo; en una falla puede pedir repuestos
-    botones = esFalla ? [boton('🛒 Pedir repuestos', 'btn-secundario', () => ir('pedido/' + x.id_maquina))] : [];
+  } else if (soloMira() && !esFalla) {
+    botones = []; // Encargado principal: los trabajos solo los mira
+  } else if (soloMira() && enCurso && esDeOtro(x) && !x.externa) {
+    // La está reparando otro: Marcelo puede pedirle repuestos
+    botones = [boton('🛒 Pedir repuestos', 'btn-secundario', () => ir('pedido/' + x.id_maquina))];
   } else if (esFalla && x.externa) {
     botones = enCurso ? [boton('✅ Registrar visita y cerrar', 'btn-verde', () => ir('cierre-externa/' + x.id_maquina))]
       : [boton('📞 Llamé al service', 'btn-amarillo', empezar)];

@@ -107,7 +107,7 @@ export async function pantallaMaquina(cont, [idMaquina]) {
   // Externas: admin y encargado principal (llamar al service / registrar la visita)
   // 09/12/2026: también los de mantenimiento (cualquier falla) y el electricista (solo las eléctricas)
   const puedeReparar = externa ? es('admin', 'supervisor')
-    : es('admin', 'mecanico', 'mantenimiento') || (es('electricista') && !!(inc && inc.es_electrica));
+    : es('admin', 'mecanico', 'mantenimiento', 'supervisor') || (es('electricista') && !!(inc && inc.es_electrica)); // Marcelo desde el 16/12/2026
   // La reparación que hace otro la cierra él (o Juan / el mecánico)
   const deOtro = !!(inc && inc.mecanico && inc.mecanico !== estadoApp.usuario.nombre) && !es('admin', 'mecanico');
   const recargar = () => { invalidarDatos(); ir('maquina/' + idMaquina); };
@@ -144,7 +144,8 @@ export async function pantallaMaquina(cont, [idMaquina]) {
     }
   }
   // Encargado principal: puede pedir repuestos para la máquina sin que haya una reparación en curso
-  if (activa && !externa && soloMira()) {
+  // (si la está reparando él, el botón ya está arriba junto a "Cerrar reparación")
+  if (activa && !externa && soloMira() && !(inc && m.estado === 'En reparación' && !deOtro)) {
     acciones.splice(1, 0, h('button', { class: 'btn', onclick: () => ir('pedido/' + idMaquina) }, '🛒 Pedir repuestos'));
   }
   if (activa && es('electricista')) {
