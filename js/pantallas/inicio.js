@@ -4,8 +4,8 @@
  *  - Mecánico: sus tareas (lo que está haciendo + para hacer, por urgencia) con los botones a mano.
  *  - Mantenimiento (09/12/2026): como el mecánico pero solo trabajos (las fallas las repara el mecánico).
  *  - Admin: estado + Necesita tu atención + Tareas del equipo + acciones.
- *  - Encargado principal (supervisor): el mismo Inicio que el admin, sin los botones de hacer
- *    las tareas (solo Externas: llamar al service / registrar la visita) y sin montos.
+ *  - Encargado principal (supervisor): el mismo Inicio que el admin, sin montos. Toma fallas
+ *    (16/12/2026) y trabajos (17/12/2026); no hace preventivos.
  */
 import {
   h, poner, vacio, aviso, conBoton, confirmar, etiquetaPrioridad, etiquetaEstado, claseEstado,
@@ -204,8 +204,8 @@ export function tarjetaTarea(x, recargar) {
   let botones;
   if (enCurso && esDeOtro(x) && !soloMira() && estado.usuario.rol !== 'admin') {
     botones = []; // lo está haciendo un compañero: solo se mira
-  } else if (soloMira() && !esFalla) {
-    botones = []; // Encargado principal: los trabajos solo los mira
+  } else if (soloMira() && !esFalla && enCurso && esDeOtro(x)) {
+    botones = []; // Encargado principal: el trabajo que hace otro solo lo mira (17/12/2026: los demás los hace)
   } else if (soloMira() && enCurso && esDeOtro(x) && !x.externa) {
     // La está reparando otro: Marcelo puede pedirle repuestos
     botones = [boton('🛒 Pedir repuestos', 'btn-secundario', () => ir('pedido/' + x.id_maquina))];
@@ -282,6 +282,7 @@ function inicioAdmin(d, recargar) {
     soloMira() ? h('div', { class: 'fila-botones' },
       h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-repuestos') }, '🛒 Pedir repuestos'),
       h('button', { class: 'btn btn-secundario', onclick: () => ir('pedir-materiales') }, '🧰 Pedir materiales')) : null,
+    soloMira() ? h('button', { class: 'btn btn-secundario', onclick: () => ir('trabajo-hecho') }, '✅ Cargar trabajo hecho') : null,
     h('h2', null, soloMira() ? 'Para tener en cuenta' : 'Necesita tu atención'),
     d.atencion.length ? d.atencion.map(a => tarjetaAtencion(a, recargar)) : h('div', { class: 'tarjeta centro' }, '👌 Nada urgente por ahora.'),
     h('h2', null, 'Tareas del equipo (' + tareas.length + ')'),

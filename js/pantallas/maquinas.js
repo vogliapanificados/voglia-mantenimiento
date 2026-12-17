@@ -156,7 +156,7 @@ export async function pantallaMaquina(cont, [idMaquina]) {
       es('mecanico', 'mantenimiento', 'electricista') ? '📝 Anotar un trabajo pendiente' : '🛠️ Pedir un trabajo en esta máquina'));
   }
   // Un trabajo que ya se hizo en esta máquina (09/12/2026)
-  if (activa && !externa && es('admin', 'mecanico', 'mantenimiento')) {
+  if (activa && !externa && es('admin', 'mecanico', 'mantenimiento', 'supervisor')) { // Marcelo desde el 17/12/2026
     acciones.push(h('button', { class: 'btn btn-secundario', onclick: () => ir('trabajo-hecho/' + idMaquina) }, '✅ Cargar un trabajo ya hecho'));
   }
   acciones.push(h('button', { class: 'btn btn-secundario', onclick: () => ir('historial/' + idMaquina) }, '📋 Ver historial'));

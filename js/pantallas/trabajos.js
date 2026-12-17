@@ -45,9 +45,10 @@ function eleccionRubro(rubros, inicial) {
 
 /** Quiénes hacen trabajos (el electricista, solo los de Electricidad: 09/12/2026). */
 const RUBRO_ELECTRICIDAD = 'Electricidad';
-const trabaja = (t) => es('admin', 'mecanico', 'mantenimiento') || (es('electricista') && (!t || t.rubro === RUBRO_ELECTRICIDAD));
+// Marcelo (supervisor) hace trabajos y carga los ya hechos desde el 17/12/2026, sin valor en $
+const trabaja = (t) => es('admin', 'mecanico', 'mantenimiento', 'supervisor') || (es('electricista') && (!t || t.rubro === RUBRO_ELECTRICIDAD));
 /** Cargan un trabajo ya hecho (el electricista tiene su propio "Cargar un trabajo" con valor). */
-const cargaHechos = () => es('admin', 'mecanico', 'mantenimiento');
+const cargaHechos = () => es('admin', 'mecanico', 'mantenimiento', 'supervisor');
 /** Lo hace otro (no se puede pedir repuestos ni terminar el trabajo de un compañero; Juan sí). */
 const loHaceOtro = (t) => !es('admin') && t.mecanico && t.mecanico !== estado.usuario.nombre;
 
