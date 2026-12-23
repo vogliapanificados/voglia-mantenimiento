@@ -227,7 +227,7 @@ export function tarjetaTarea(x, recargar) {
       h('span', { class: 'negrita crece' }, (esFalla ? (x.externa ? '🧰 ' : '⚠️ ') + x.maquina : '🛠️ ' + x.donde)), x._pendiente ? chipPendiente() : null,
       enCurso ? h('span', { class: 'etiqueta ' + (esFalla ? 'est-reparacion' : 'est-mant') }, esFalla ? 'En reparación' : 'En curso')
         : esFalla ? etiquetaPrioridad(x.prioridad) : etiquetaUrgencia(x.urgencia)),
-    h('div', { class: 'maquina-detalle' }, (esFalla ? x.tipo_falla + ' · ' : (x.rubro ? x.rubro + ': ' : 'Trabajo: ')) + x.descripcion),
+    h('div', { class: 'maquina-detalle' }, (esFalla ? x.tipo_falla + ' · ' : (x.rubro ? x.rubro + ': ' : 'Trabajo: ')) + x.descripcion + (x.con_fotos ? ' 📷' : '')),
     h('div', { class: 'suave chico', style: { marginTop: '4px' } },
       enCurso ? '🔧 ' + x.mecanico + ' · empezó ' + hace(x.inicio) : (esFalla ? 'Cargó ' : 'Pidió ') + x.cargado_por + ' · ' + hace(x.fecha)),
     botones.length ? h('div', { class: 'fila-botones', style: { marginTop: '10px' } }, botones) : null);

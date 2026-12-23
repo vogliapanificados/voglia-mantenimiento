@@ -84,7 +84,7 @@ export function tarjetaTrabajo(t) {
     h('div', { class: 'fila' },
       h('span', { class: 'negrita crece' }, '🛠️ ' + t.donde),
       t.estado === 'Pendiente' ? etiquetaUrgencia(t.urgencia) : etiquetaEstadoTrabajo(t.estado)),
-    h('div', { class: 'maquina-detalle' }, (t.rubro ? t.rubro + ' · ' : '') + t.descripcion),
+    h('div', { class: 'maquina-detalle' }, (t.rubro ? t.rubro + ' · ' : '') + t.descripcion + ((t.fotos_pedido || []).length ? ' 📷' : '')),
     h('div', { class: 'suave chico', style: { marginTop: '4px' } },
       t.estado === 'En curso' ? '🔧 ' + t.mecanico + ' · empezó ' + hace(t.inicio)
         : t.estado === 'Terminado' ? '✅ ' + t.mecanico + ' · ' + fechaHora(t.fin) + (t.tiempo_texto ? ' · llevó ' + t.tiempo_texto : '')
@@ -114,6 +114,8 @@ export async function pantallaPedirTrabajo(cont, [idMaquina]) {
   const rubroFijo = es('electricista') ? RUBRO_ELECTRICIDAD : '';
   // El mecánico anota algo que vio y no es urgente: por defecto "Cuando se pueda" (05/12/2026)
   const urgencia = eleccionUrgencia(es('mecanico') ? 'Cuando se pueda' : 'Normal');
+  // Fotos de qué hay que hacer y dónde, para todos los roles (23/12/2026). Se achican en el celular.
+  const selector = selectorFotos({ texto: 'Mostrá qué hay que hacer y dónde (opcionales, hasta 3)' });
   const rubro = eleccionRubro(datos.rubros || [], '');
 
   async function enviar(boton) {
@@ -123,7 +125,8 @@ export async function pantallaPedirTrabajo(cont, [idMaquina]) {
     await conBoton(boton, async () => {
       const r = await cargar('pedirTrabajo', {
         id_maquina: maquina.value || undefined, lugar: maquina.value ? undefined : lugar.value.trim(),
-        descripcion: descripcion.value.trim(), urgencia: urgencia.valor(), rubro: rubroFijo || rubro.valor() || undefined
+        descripcion: descripcion.value.trim(), urgencia: urgencia.valor(), rubro: rubroFijo || rubro.valor() || undefined,
+        fotos: selector.fotos()
       });
       aviso(r.mensaje || (mecanico ? 'Trabajo anotado.' : 'Trabajo pedido.'), 'ok', 6);
       ir(idMaquina ? 'maquina/' + idMaquina : 'inicio');
@@ -137,6 +140,7 @@ export async function pantallaPedirTrabajo(cont, [idMaquina]) {
     h('label', { class: 'campo' }, h('span', null, 'Máquina'), maquina),
     cajaLugar,
     h('label', { class: 'campo' }, h('span', null, 'Qué hay que hacer'), descripcion),
+    h('h2', null, 'Fotos'), selector.elemento,
     rubroFijo ? h('p', { class: 'suave' }, '⚡ Rubro: ' + rubroFijo) : (datos.rubros || []).length ? [h('h2', null, 'Rubro'), rubro.elemento] : null,
     h('h2', null, 'Urgencia'), urgencia.elemento,
     es('mantenimiento', 'electricista') ? h('p', { class: 'suave chico' }, 'A Juan le llega un aviso solo si es Urgente.') : null,
@@ -208,6 +212,7 @@ export async function pantallaTrabajo(cont, [idTrabajo]) {
         h('span', { class: 'negrita crece' }, '🛠️ ' + t.donde),
         t.estado === 'Pendiente' ? etiquetaUrgencia(t.urgencia) : etiquetaEstadoTrabajo(t.estado)),
       h('p', null, t.descripcion),
+      galeriaFotos(t.fotos_pedido),
       dato('Estado', t.estado),
       dato('Urgencia', t.cargado_hecho === 'SI' ? '' : t.urgencia),
       dato('Rubro', t.rubro || ''),
